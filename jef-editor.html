@@ -1,0 +1,2566 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>JEF Editor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+    </style>
+    <style>
+      :root {
+        --bg: #f6f3ec;
+        --panel: #fffdf8;
+        --panel-2: #efe9dc;
+        --ink: #20242c;
+        --ink-soft: #5a6068;
+        --line: #d8d0bf;
+        --accent: #b3372b;
+        --accent-ink: #ffffff;
+        --teal: #14635d;
+        --warn-bg: #fbe9c8;
+        --warn-ink: #6d4c00;
+        --canvas-bg: #fdfcf9;
+        --grid: rgba(32, 36, 44, 0.07);
+        --grid-major: rgba(32, 36, 44, 0.16);
+        --hoop-line: #14635d;
+        --sel: #e07b24;
+        --shadow: 0 1px 3px rgba(32, 36, 44, 0.12);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a;
+          --panel: #1d2026;
+          --panel-2: #262a31;
+          --ink: #ece7db;
+          --ink-soft: #a7adb8;
+          --line: #3a3f47;
+          --accent: #d95f4e;
+          --accent-ink: #ffffff;
+          --teal: #4fb3a9;
+          --warn-bg: #4a3a12;
+          --warn-ink: #f2cd7e;
+          --canvas-bg: #191b1f;
+          --grid: rgba(236, 231, 219, 0.06);
+          --grid-major: rgba(236, 231, 219, 0.14);
+          --hoop-line: #4fb3a9;
+          --sel: #f09a4a;
+          --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "IBM Plex Sans", system-ui, sans-serif;
+        font-size: 15px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+
+      /* ---------- top bar ---------- */
+      header.topbar {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+        padding: 8px 12px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--line);
+        z-index: 5;
+      }
+      .brand { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; white-space: nowrap; }
+      .brand span { color: var(--accent); }
+      .topbar .sep { width: 1px; height: 26px; background: var(--line); margin: 0 2px; }
+      .fname {
+        font-family: "IBM Plex Mono", monospace; font-size: 14px;
+        background: var(--panel-2); color: var(--ink);
+        border: 1px solid var(--line); border-radius: 6px;
+        padding: 4px 8px; width: 190px; max-width: 44vw;
+      }
+      button, .btn {
+        font: inherit; font-size: 14px; font-weight: 500;
+        background: var(--panel-2); color: var(--ink);
+        border: 1px solid var(--line); border-radius: 6px;
+        padding: 4px 12px; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 6px; justify-content: center;
+        white-space: nowrap; text-decoration: none;
+      }
+      button:hover, .btn:hover { border-color: var(--ink-soft); }
+      button:disabled { opacity: 0.45; cursor: default; }
+      button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+      button.primary:hover { filter: brightness(1.08); }
+      button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      button svg { width: 16px; height: 16px; flex: none; }
+      select {
+        font: inherit; font-size: 14px;
+        background: var(--panel-2); color: var(--ink);
+        border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px;
+      }
+      #statusMsg { font-size: 13px; color: var(--ink-soft); margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #statusMsg.err { color: var(--accent); font-weight: 600; }
+
+      /* ---------- layout ---------- */
+      .workbench { flex: 1; display: flex; min-height: 0; }
+      .stage { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+      .toolbar {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+        padding: 6px 10px;
+        background: var(--panel); border-bottom: 1px solid var(--line);
+      }
+      .toolbar .group { display: flex; gap: 4px; align-items: center; }
+      .toolbar .sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+      .toolbar label.tgl { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; padding: 6px 4px; cursor: pointer; min-height: 2.25rem; }
+      .toolbar label.tgl input { width: 17px; height: 17px; accent-color: var(--accent); }
+      .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+      .seg button { border: 0; border-radius: 0; background: var(--panel-2); }
+      .seg button.active { background: var(--ink); color: var(--bg); }
+      .canvas-wrap { flex: 1; position: relative; min-height: 240px; background: var(--canvas-bg); }
+      canvas#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+      .canvas-wrap.dragover { outline: 3px dashed var(--accent); outline-offset: -6px; }
+      .previewbar {
+        display: flex; align-items: center; gap: 10px;
+        padding: 6px 10px; background: var(--panel); border-top: 1px solid var(--line);
+      }
+      .previewbar input[type="range"] { flex: 1; min-width: 72px; accent-color: var(--accent); min-height: 2.25rem; }
+      .previewbar .plabel { font-size: 13px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .statusbar {
+        display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center;
+        padding: 5px 12px; font-size: 13px; color: var(--ink-soft);
+        background: var(--panel); border-top: 1px solid var(--line);
+        font-family: "IBM Plex Mono", monospace;
+      }
+
+      /* ---------- sidebar ---------- */
+      aside.side {
+        width: 324px; flex: none; overflow-y: auto;
+        background: var(--panel); border-left: 1px solid var(--line);
+        padding: 12px 14px 20px;
+      }
+      aside.side h2 {
+        font-size: 12px; text-transform: uppercase; letter-spacing: 0.09em;
+        color: var(--ink-soft); margin: 18px 0 8px; font-weight: 600;
+      }
+      aside.side h2:first-child { margin-top: 2px; }
+      .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+      .stat .v { font-family: "IBM Plex Mono", monospace; font-size: 16px; font-weight: 600; }
+      .stat .k { font-size: 11.5px; color: var(--ink-soft); }
+      .warn {
+        background: var(--warn-bg); color: var(--warn-ink);
+        border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-top: 8px; display: none;
+      }
+      .warn.show { display: block; }
+
+      .block-row {
+        display: flex; align-items: center; gap: 9px;
+        border: 1px solid var(--line); border-radius: 8px;
+        padding: 6px 8px; margin-bottom: 6px; cursor: pointer; background: var(--panel);
+      }
+      .block-row:hover { border-color: var(--ink-soft); }
+      .block-row.hl { border-color: var(--sel); box-shadow: 0 0 0 1px var(--sel); }
+      .swatch { width: 26px; height: 26px; border-radius: 6px; border: 1px solid rgba(0,0,0,0.25); flex: none; }
+      .block-row .bname { flex: 1; min-width: 0; }
+      .block-row .bname .n { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .block-row .bname .s { font-size: 12px; color: var(--ink-soft); font-family: "IBM Plex Mono", monospace; }
+      .block-row button { padding: 4px 9px; font-size: 13px; }
+
+      .trow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+      .trow input[type="number"] {
+        width: 84px; font-family: "IBM Plex Mono", monospace; font-size: 14px;
+        background: var(--panel-2); color: var(--ink);
+        border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px;
+      }
+      .selinfo { font-size: 13.5px; line-height: 1.55; }
+      .selinfo .mono { font-size: 13px; }
+      .hint { font-size: 12.5px; color: var(--ink-soft); line-height: 1.5; }
+      kbd {
+        font-family: "IBM Plex Mono", monospace; font-size: 11.5px;
+        background: var(--panel-2); border: 1px solid var(--line); border-bottom-width: 2px;
+        border-radius: 4px; padding: 0 4px;
+      }
+
+      /* ---------- palette modal ---------- */
+      .modal-back {
+        position: fixed; inset: 0; background: rgba(10, 10, 12, 0.5);
+        display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+      }
+      .modal-back.open { display: flex; }
+      .modal {
+        background: var(--panel); color: var(--ink); border-radius: 12px; box-shadow: var(--shadow);
+        max-width: 640px; width: 100%; max-height: 86vh; display: flex; flex-direction: column; padding: 16px;
+      }
+      .modal h3 { margin: 0 0 4px; font-size: 16px; }
+      .modal p { margin: 0 0 12px; font-size: 13px; color: var(--ink-soft); }
+      .pal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; overflow-y: auto; }
+      .pal-cell {
+        display: flex; align-items: center; gap: 7px; text-align: left;
+        padding: 5px 7px; border-radius: 7px; font-size: 12.5px; min-height: 2.25rem;
+      }
+      .pal-cell .swatch { width: 20px; height: 20px; border-radius: 5px; }
+      .pal-cell .pi { color: var(--ink-soft); font-family: "IBM Plex Mono", monospace; font-size: 11px; }
+      .modal .mfoot { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+      @media (max-width: 900px) {
+        body { overflow: auto; }
+        .workbench { flex-direction: column; }
+        .stage { min-height: 62vh; }
+        .canvas-wrap { min-height: 300px; }
+        aside.side { width: auto; border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+        #statusMsg { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">JEF<span>·</span>Editor</div>
+      <div class="sep"></div>
+      <label class="btn" for="fileInput" role="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
+        Open design
+      </label>
+      <input type="file" id="fileInput" accept=".jef,.pes,.pec,.dst,.exp,.vp3,.xxx,.hus,.sew,.u01,.svg" hidden />
+      <button id="btnNew" type="button">New</button>
+      <button id="btnDemo" type="button">Demo pattern</button>
+      <input class="fname" id="fileName" type="text" value="demo-flower.jef" spellcheck="false" aria-label="File name" />
+      <div class="sep"></div>
+      <button id="btnUndo" type="button" title="Undo (Ctrl+Z)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+        Undo
+      </button>
+      <button id="btnRedo" type="button" title="Redo (Ctrl+Y)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
+        Redo
+      </button>
+      <button id="btnSave" type="button" class="primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3m0 12l-4-4m4 4l4-4M4 19h16"/></svg>
+        Save .jef
+      </button>
+      <div id="statusMsg" role="status"></div>
+    </header>
+
+    <div class="workbench">
+      <div class="stage">
+        <div class="toolbar" role="toolbar" aria-label="Editing tools">
+          <div class="group" role="group" aria-label="Tool">
+            <button type="button" data-tool="select" class="toolbtn active" title="Select / move points (V)">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3l14 8-6.5 1.5L10 19 6 3z"/></svg>
+              Select
+            </button>
+            <button type="button" data-tool="pen" class="toolbtn" title="Add points (P)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3l4 4L8 20l-5 1 1-5L17 3z"/></svg>
+              Pen
+            </button>
+            <button type="button" data-tool="erase" class="toolbtn" title="Delete points (E)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 21l-4-4L16 4l4 4L9 21H7z"/><path d="M11 21h10"/></svg>
+              Erase
+            </button>
+            <button type="button" data-tool="pan" class="toolbtn" title="Pan view (H)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18M12 3l-3 3m3-3l3 3M12 21l-3-3m3 3l3-3M3 12l3-3m-3 3l3 3M21 12l-3-3m3 3l-3 3"/></svg>
+              Pan
+            </button>
+          </div>
+          <div class="sep"></div>
+          <div class="group" id="penKindGroup" aria-label="Pen mode">
+            <div class="seg">
+              <button type="button" id="penStitch" class="active">Stitch</button>
+              <button type="button" id="penJump">Jump</button>
+            </div>
+            <button type="button" id="btnAddColor" title="Insert a thread colour change">
+              + Colour change
+            </button>
+          </div>
+          <div class="sep"></div>
+          <div class="group">
+            <label class="tgl"><input type="checkbox" id="tglJumps" checked /> Jumps</label>
+            <label class="tgl"><input type="checkbox" id="tglPoints" /> Points</label>
+            <label class="tgl"><input type="checkbox" id="tglGrid" checked /> Grid</label>
+          </div>
+          <div class="sep"></div>
+          <div class="group">
+            <button type="button" id="zoomOut" title="Zoom out">−</button>
+            <button type="button" id="zoomFit" title="Fit design in view">Fit</button>
+            <button type="button" id="zoomIn" title="Zoom in">+</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="cv"></canvas>
+        </div>
+
+        <div class="previewbar">
+          <button type="button" id="btnPlay" title="Play sew-out preview">
+            <svg viewBox="0 0 24 24" fill="currentColor" id="playIcon"><path d="M7 4l13 8-13 8z"/></svg>
+            <span id="playLabel">Sew preview</span>
+          </button>
+          <input type="range" id="previewRange" min="0" max="1000" value="1000" aria-label="Sew preview progress" />
+          <span class="plabel mono" id="previewLabel">all points</span>
+        </div>
+
+        <div class="statusbar">
+          <span id="sbCursor">x — · y —</span>
+          <span id="sbSel">no selection</span>
+          <span id="sbHint">Open a design file (.jef, .pes, .dst, .vp3, .svg…), or click the canvas with the Pen tool to start stitching.</span>
+        </div>
+      </div>
+
+      <aside class="side">
+        <h2>Design</h2>
+        <div class="stats">
+          <div class="stat"><div class="v" id="stStitches">0</div><div class="k">stitches</div></div>
+          <div class="stat"><div class="v" id="stColors">0</div><div class="k">thread colours</div></div>
+          <div class="stat"><div class="v" id="stSize">0 × 0</div><div class="k">size (mm)</div></div>
+          <div class="stat"><div class="v" id="stThread">0 m</div><div class="k">thread (stitch path)</div></div>
+          <div class="stat"><div class="v" id="stJumps">0</div><div class="k">jumps</div></div>
+          <div class="stat"><div class="v" id="stChanges">0</div><div class="k">colour changes</div></div>
+        </div>
+        <div class="warn" id="hoopWarn"></div>
+        <div class="trow" style="margin-top:10px">
+          <label for="hoopSel" style="font-size:13.5px">Hoop</label>
+          <select id="hoopSel"></select>
+        </div>
+        <p class="hint">Coordinates are stored in 0.1&nbsp;mm units relative to the hoop centre. Moves longer than 12.7&nbsp;mm are split automatically when the file is saved.</p>
+
+        <h2>Thread colours</h2>
+        <div id="blockList"></div>
+        <p class="hint">Click a block to highlight its stitches on the canvas. “Change…” picks a different Janome thread for that block.</p>
+
+        <h2>Selection</h2>
+        <div class="selinfo" id="selInfo">Nothing selected. With the Select tool, click a point to select it, drag to move it, or drag empty canvas to marquee-select.</div>
+        <div class="trow" style="margin-top:8px">
+          <button type="button" id="btnDelSel">Delete selected</button>
+          <button type="button" id="btnSelAll">Select all</button>
+          <button type="button" id="btnSelNone">Clear</button>
+        </div>
+
+        <h2>Transform whole design</h2>
+        <div class="trow">
+          <input type="number" id="scalePct" value="100" min="1" max="2000" step="5" aria-label="Scale percent" />
+          <span style="font-size:13.5px">%</span>
+          <button type="button" id="btnScale">Scale</button>
+        </div>
+        <div class="trow">
+          <button type="button" id="btnFlipH">Flip horizontal</button>
+          <button type="button" id="btnFlipV">Flip vertical</button>
+        </div>
+        <div class="trow">
+          <button type="button" id="btnRot">Rotate 90°</button>
+          <button type="button" id="btnCenter">Centre in hoop</button>
+        </div>
+
+        <h2>Shortcuts</h2>
+        <p class="hint">
+          <kbd>V</kbd> select · <kbd>P</kbd> pen · <kbd>E</kbd> erase · <kbd>H</kbd> pan ·
+          <kbd>Del</kbd> delete points · arrow keys nudge selection (with <kbd>Shift</kbd>: ×10) ·
+          <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo / redo ·
+          mouse wheel zooms, drag with Pan tool (or middle button) moves the view.
+          Files are read and written entirely in your browser — nothing is uploaded.
+        </p>
+      </aside>
+    </div>
+
+    <div class="modal-back" id="palModal">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="palTitle">
+        <h3 id="palTitle">Janome thread palette</h3>
+        <p id="palSub">Pick a thread for this colour block.</p>
+        <div class="pal-grid" id="palGrid"></div>
+        <div class="mfoot"><button type="button" id="palCancel">Cancel</button></div>
+      </div>
+    </div>
+
+    <script>
+    "use strict";
+    /* ================================================================
+       JEF (Janome embroidery) parser / writer.
+       Format facts (from format research, sources: EduTech Wiki
+       "Embroidery format JEF"; pyembroidery JefReader/JefWriter):
+       - Little-endian, no magic. 0.1 mm per unit.
+       - Header 0x00: u32 offset of stitch data = 116 + 8 * colour_count
+       - 0x04: u32 0x14 (unknown, preserved) · 0x08: char[14] date digits
+       - 0x16/0x17: 0x20 bytes (unknown, preserved)
+       - 0x18: u32 colour count · 0x1C: u32 point count
+       - 0x20: u32 hoop code · 0x24..0x74: extents + per-hoop edge amounts
+       - 0x74: colour_count u32 palette indices, then colour_count u32 0x0D
+       - Stitch: 2 bytes (dx, dy) signed; file stores -y.
+         Command: 0x80, code, dx, dy — 0x01 colour change, 0x02 jump;
+         END is 2 bytes: 0x80 0x10.
+       - Writer: split any |delta| > 127 into multiple records.
+       ================================================================ */
+    var PALETTE = [
+      [0,0,0,"Unknown"],[0,0,0,"Black"],[255,255,255,"White"],[255,255,23,"Sunflower"],
+      [250,160,96,"Hazel"],[92,118,73,"Olive Green"],[64,192,48,"Green"],[101,194,200,"Sky"],
+      [172,128,190,"Purple"],[245,188,203,"Pink"],[255,0,0,"Red"],[192,128,0,"Brown"],
+      [0,0,240,"Blue"],[228,195,93,"Gold"],[165,42,42,"Dark Brown"],[213,176,212,"Pale Violet"],
+      [252,242,148,"Pale Yellow"],[240,208,192,"Pale Pink"],[255,192,0,"Peach"],[201,164,128,"Beige"],
+      [155,61,75,"Wine Red"],[160,184,204,"Pale Sky"],[127,194,28,"Yellow Green"],[185,185,185,"Silver Grey"],
+      [160,160,160,"Grey"],[152,214,189,"Pale Aqua"],[184,240,240,"Baby Blue"],[54,139,160,"Powder Blue"],
+      [79,131,171,"Bright Blue"],[56,106,145,"Slate Blue"],[0,32,107,"Nave Blue"],[229,197,202,"Salmon Pink"],
+      [249,103,107,"Coral"],[227,49,31,"Burnt Orange"],[226,161,136,"Cinnamon"],[181,148,116,"Umber"],
+      [228,207,153,"Blonde"],[225,203,0,"Sunflower"],[225,173,212,"Orchid Pink"],[195,0,126,"Peony Purple"],
+      [128,0,75,"Burgundy"],[160,96,176,"Royal Purple"],[192,64,32,"Cardinal Red"],[202,224,192,"Opal Green"],
+      [137,152,86,"Moss Green"],[0,170,0,"Meadow Green"],[33,138,33,"Dark Green"],[93,174,148,"Aquamarine"],
+      [76,191,143,"Emerald Green"],[0,119,114,"Peacock Green"],[112,112,112,"Dark Grey"],[242,255,255,"Ivory White"],
+      [177,88,24,"Hazel"],[203,138,7,"Toast"],[247,146,123,"Salmon"],[152,105,45,"Cocoa Brown"],
+      [162,113,72,"Sienna"],[123,85,74,"Sepia"],[79,57,70,"Dark Sepia"],[82,58,151,"Violet Blue"],
+      [0,0,160,"Blue Ink"],[0,150,222,"Solar Blue"],[178,221,83,"Green Dust"],[250,143,187,"Crimson"],
+      [222,100,158,"Floral Pink"],[181,80,102,"Wine"],[94,87,71,"Olive Drab"],[76,136,31,"Meadow"],
+      [228,220,121,"Canary Yellow"],[203,138,26,"Toast"],[198,170,66,"Beige"],[236,176,44,"Honey Dew"],
+      [248,128,64,"Tangerine"],[255,229,5,"Ocean Blue"],[250,122,122,"Sepia"],[107,224,0,"Royal Purple"],
+      [56,108,174,"Yellow Ocher"],[208,186,176,"Beige Grey"],[227,190,129,"Bamboo"]
+    ];
+    var HOOPS = [
+      { code: 0, label: "110 × 110 mm", w: 1100, h: 1100 },
+      { code: 1, label: "50 × 50 mm",   w: 500,  h: 500 },
+      { code: 2, label: "140 × 200 mm", w: 1400, h: 2000 },
+      { code: 3, label: "126 × 110 mm", w: 1260, h: 1100 },
+      { code: 4, label: "200 × 200 mm", w: 2000, h: 2000 }
+    ];
+    function palRGB(idx) {
+      var p = PALETTE[idx];
+      if (!p) return "rgb(200,0,200)";
+      return "rgb(" + p[0] + "," + p[1] + "," + p[2] + ")";
+    }
+    function palName(idx) {
+      var p = PALETTE[idx];
+      return p ? p[3] : "Index " + idx;
+    }
+
+    /* ---------------- document model ----------------
+       doc.cmds: [{t:'s'|'j'|'c', dx, dy}] — deltas in 0.1 mm, y up.
+       doc.colors: Janome palette index per colour block.
+       Invariant: colors.length === 1 + count of 'c' cmds.        */
+    var doc = null;
+    var absCache = null; // [{x,y}] length cmds.length+1, point 0 = origin
+
+    function computeAbs() {
+      var pts = [{ x: 0, y: 0 }];
+      var x = 0, y = 0;
+      for (var i = 0; i < doc.cmds.length; i++) {
+        x += doc.cmds[i].dx; y += doc.cmds[i].dy;
+        pts.push({ x: x, y: y });
+      }
+      absCache = pts;
+      return pts;
+    }
+    function syncDeltas() {
+      var pts = absCache;
+      for (var i = 0; i < doc.cmds.length; i++) {
+        doc.cmds[i].dx = pts[i + 1].x - pts[i].x;
+        doc.cmds[i].dy = pts[i + 1].y - pts[i].y;
+      }
+    }
+    function blockIndexAtCmd(cmdIdx) { // colour block that cmd cmdIdx belongs to
+      var b = 0;
+      for (var i = 0; i < cmdIdx; i++) if (doc.cmds[i].t === "c") b++;
+      return b;
+    }
+    function bounds() {
+      var pts = absCache;
+      if (!pts || pts.length === 0) return { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+      var b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+      for (var i = 0; i < pts.length; i++) {
+        if (pts[i].x < b.minX) b.minX = pts[i].x;
+        if (pts[i].y < b.minY) b.minY = pts[i].y;
+        if (pts[i].x > b.maxX) b.maxX = pts[i].x;
+        if (pts[i].y > b.maxY) b.maxY = pts[i].y;
+      }
+      return b;
+    }
+    function newDoc() {
+      return {
+        hoop: 2, flag04: 0x14, b16: 0x20, b17: 0x20,
+        dateStr: "", colors: [1], labels: [null], cmds: []
+      };
+    }
+
+    /* ---------------- parser ---------------- */
+    function s8(v) { return v > 127 ? v - 256 : v; }
+    function parseJEF(buf) {
+      var u8 = new Uint8Array(buf);
+      var dv = new DataView(buf);
+      if (buf.byteLength < 0x74) throw new Error("File is too small to be a JEF design.");
+      var offset = dv.getUint32(0x00, true);
+      var colorCount = dv.getUint32(0x18, true);
+      if (colorCount > 512) throw new Error("Implausible colour count (" + colorCount + ") — not a JEF file?");
+      if (!offset || offset >= buf.byteLength) offset = 116 + 8 * colorCount;
+      var d = newDoc();
+      d.flag04 = dv.getUint32(0x04, true);
+      var ds = "";
+      for (var i = 0; i < 14; i++) ds += String.fromCharCode(u8[0x08 + i]);
+      d.dateStr = ds;
+      d.b16 = u8[0x16]; d.b17 = u8[0x17];
+      var hoop = dv.getUint32(0x20, true);
+      d.hoop = (hoop >= 0 && hoop <= 4) ? hoop : 2;
+      d.colors = [];
+      for (i = 0; i < colorCount; i++) {
+        var at = 0x74 + 4 * i;
+        d.colors.push(at + 4 <= buf.byteLength ? dv.getUint32(at, true) : 0);
+      }
+      d.cmds = [];
+      var pos = offset;
+      while (pos < buf.byteLength) {
+        var b = u8[pos];
+        if (b === 0x80) {
+          if (pos + 1 >= buf.byteLength) break;
+          var code = u8[pos + 1];
+          if (code === 0x10) break; // END
+          if (pos + 3 >= buf.byteLength) break;
+          var dx = s8(u8[pos + 2]);
+          var dy = -s8(u8[pos + 3]); // file stores -y
+          d.cmds.push({ t: code === 0x01 ? "c" : "j", dx: dx, dy: dy });
+          pos += 4;
+        } else {
+          if (pos + 1 >= buf.byteLength) break;
+          d.cmds.push({ t: "s", dx: s8(b), dy: -s8(u8[pos + 1]) });
+          pos += 2;
+        }
+      }
+      // Normalise colour table to the block invariant.
+      var blocks = 1 + d.cmds.filter(function (c) { return c.t === "c"; }).length;
+      if (d.cmds.length === 0) blocks = Math.max(1, d.colors.length);
+      while (d.colors.length < blocks) d.colors.push(1);
+      if (d.colors.length > blocks) d.colors.length = blocks;
+      if (d.colors.length === 0) d.colors = [1];
+      d.labels = d.colors.map(function () { return null; });
+      return d;
+    }
+
+    /* ---------------- writer ---------------- */
+    function splitDelta(dx, dy) {
+      // Split proportionally so the chunks stay on the original line
+      // (imported formats like PEC/VP3 contain genuine long stitches;
+      // clamping each axis separately would bend them).
+      var n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 127));
+      var out = [], px = 0, py = 0;
+      for (var i = 1; i <= n; i++) {
+        var nx = Math.round(dx * i / n), ny = Math.round(dy * i / n);
+        out.push([nx - px, ny - py]);
+        px = nx; py = ny;
+      }
+      return out;
+    }
+    function buildStitchBytes(d) {
+      var bytes = [];
+      function pushDelta(kind, dx, dy) {
+        var parts = splitDelta(dx, dy);
+        for (var i = 0; i < parts.length; i++) {
+          var px = parts[i][0], py = parts[i][1], last = i === parts.length - 1;
+          if (kind === "s") {
+            bytes.push(px & 0xFF, (-py) & 0xFF);
+          } else if (kind === "j" || (kind === "c" && !last)) {
+            bytes.push(0x80, 0x02, px & 0xFF, (-py) & 0xFF);
+          } else { // colour change carries the final chunk of its move
+            bytes.push(0x80, 0x01, px & 0xFF, (-py) & 0xFF);
+          }
+        }
+      }
+      for (var i = 0; i < d.cmds.length; i++) pushDelta(d.cmds[i].t, d.cmds[i].dx, d.cmds[i].dy);
+      bytes.push(0x80, 0x10); // END
+      return bytes;
+    }
+    function dateDigits14() {
+      var n = new Date(), p = function (v) { return (v < 10 ? "0" : "") + v; };
+      return "" + n.getFullYear() + p(n.getMonth() + 1) + p(n.getDate()) +
+             p(n.getHours()) + p(n.getMinutes()) + p(n.getSeconds());
+    }
+    function edgeAmounts(b, hoop) {
+      var hw = hoop.w / 2, hh = hoop.h / 2;
+      var m = [b.minX + hw, hh - b.maxY, hw - b.maxX, b.minY + hh]; // left, top, right, bottom
+      for (var i = 0; i < 4; i++) if (m[i] < 0) return [-1, -1, -1, -1];
+      return m;
+    }
+    function serializeJEF(d) {
+      var data = buildStitchBytes(d);
+      var colorCount = d.colors.length;
+      var offset = 116 + 8 * colorCount;
+      var buf = new ArrayBuffer(offset + data.length);
+      var dv = new DataView(buf);
+      var u8 = new Uint8Array(buf);
+      var pts = [{ x: 0, y: 0 }], x = 0, y = 0, i;
+      for (i = 0; i < d.cmds.length; i++) { x += d.cmds[i].dx; y += d.cmds[i].dy; pts.push({ x: x, y: y }); }
+      var b = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+      for (i = 0; i < pts.length; i++) {
+        b.minX = Math.min(b.minX, pts[i].x); b.minY = Math.min(b.minY, pts[i].y);
+        b.maxX = Math.max(b.maxX, pts[i].x); b.maxY = Math.max(b.maxY, pts[i].y);
+      }
+      dv.setUint32(0x00, offset, true);
+      dv.setUint32(0x04, d.flag04 == null ? 0x14 : d.flag04, true);
+      var ds = dateDigits14();
+      for (i = 0; i < 14; i++) u8[0x08 + i] = ds.charCodeAt(i);
+      u8[0x16] = d.b16 == null ? 0x20 : d.b16;
+      u8[0x17] = d.b17 == null ? 0x20 : d.b17;
+      dv.setUint32(0x18, colorCount, true);
+      dv.setUint32(0x1C, data.length / 2, true); // point count = stitch records / 2
+      dv.setUint32(0x20, d.hoop, true);
+      var ext = [-b.minX, b.maxY, b.maxX, -b.minY]; // distances from hoop centre: L, T, R, B
+      for (i = 0; i < 4; i++) dv.setInt32(0x24 + 4 * i, ext[i], true);
+      var slots = [HOOPS[0], HOOPS[1], HOOPS[2], HOOPS[d.hoop]]; // 110, 50, 140x200, custom
+      var slotOff = [0x34, 0x44, 0x54, 0x64];
+      for (var s = 0; s < 4; s++) {
+        var m = edgeAmounts(b, slots[s]);
+        for (i = 0; i < 4; i++) dv.setInt32(slotOff[s] + 4 * i, m[i], true);
+      }
+      for (i = 0; i < colorCount; i++) dv.setUint32(0x74 + 4 * i, d.colors[i], true);
+      for (i = 0; i < colorCount; i++) dv.setUint32(0x74 + 4 * colorCount + 4 * i, 0x0D, true);
+      u8.set(data, offset);
+      return buf;
+    }
+    </script>
+    <script>
+    "use strict";
+    /* ================================================================
+       Importers for other embroidery formats + SVG.
+       Each parser produces the editor's model: delta commands
+       ({t:'s'|'j'|'c', dx, dy} in 0.1 mm, y up) plus one Janome
+       palette index per colour block. Layouts verified against
+       pyembroidery 1.5.1 readers (PecReader, PesReader, DstReader,
+       ExpReader, Vp3Reader, XxxReader, HusReader + EmbCompress,
+       SewReader, U01Reader) and its EmbThreadPec / EmbThreadHus
+       tables. Colours from other charts are mapped to the nearest
+       Janome palette entry; colourless formats (DST, EXP, U01)
+       get placeholder colours per block. Trims become jumps —
+       JEF has no trim command.
+       ================================================================ */
+    var PEC_RGB = [
+      null,
+      [14,31,124,"Prussian Blue"],[10,85,163,"Blue"],[0,135,119,"Teal Green"],[75,107,175,"Cornflower Blue"],
+      [237,23,31,"Red"],[209,92,0,"Reddish Brown"],[145,54,151,"Magenta"],[228,154,203,"Light Lilac"],
+      [145,95,172,"Lilac"],[158,214,125,"Mint Green"],[232,169,0,"Deep Gold"],[254,186,53,"Orange"],
+      [255,255,0,"Yellow"],[112,188,31,"Lime Green"],[186,152,0,"Brass"],[168,168,168,"Silver"],
+      [125,111,0,"Russet Brown"],[255,255,179,"Cream Brown"],[79,85,86,"Pewter"],[0,0,0,"Black"],
+      [11,61,145,"Ultramarine"],[119,1,118,"Royal Purple"],[41,49,51,"Dark Gray"],[42,19,1,"Dark Brown"],
+      [246,74,138,"Deep Rose"],[178,118,36,"Light Brown"],[252,187,197,"Salmon Pink"],[254,55,15,"Vermilion"],
+      [240,240,240,"White"],[106,28,138,"Violet"],[168,221,196,"Seacrest"],[37,132,187,"Sky Blue"],
+      [254,179,67,"Pumpkin"],[255,243,107,"Cream Yellow"],[208,166,96,"Khaki"],[209,84,0,"Clay Brown"],
+      [102,186,73,"Leaf Green"],[19,74,70,"Peacock Blue"],[135,135,135,"Gray"],[216,204,198,"Warm Gray"],
+      [67,86,7,"Dark Olive"],[253,217,222,"Flesh Pink"],[249,147,188,"Pink"],[0,56,34,"Deep Green"],
+      [178,175,212,"Lavender"],[104,106,176,"Wisteria Violet"],[239,227,185,"Beige"],[247,56,102,"Carmine"],
+      [181,75,100,"Amber Red"],[19,43,26,"Olive Green"],[199,1,86,"Dark Fuchsia"],[254,158,50,"Tangerine"],
+      [168,222,235,"Light Blue"],[0,103,62,"Emerald Green"],[78,41,144,"Purple"],[47,126,32,"Moss Green"],
+      [255,204,204,"Flesh Pink"],[255,217,17,"Harvest Gold"],[9,91,166,"Electric Blue"],[240,249,112,"Lemon Yellow"],
+      [227,243,91,"Fresh Green"],[255,153,0,"Orange"],[255,240,141,"Cream Yellow"],[255,200,200,"Applique"]
+    ];
+    var HUS_RGB = [
+      [0,0,0,"Black"],[0,0,231,"Blue"],[0,198,0,"Green"],[255,0,0,"Red"],[132,0,132,"Purple"],
+      [255,255,0,"Yellow"],[132,132,132,"Grey"],[132,132,231,"Light Blue"],[0,255,132,"Light Green"],
+      [255,123,49,"Orange"],[255,140,165,"Pink"],[132,82,0,"Brown"],[255,255,255,"White"],
+      [0,0,132,"Dark Blue"],[0,132,0,"Dark Green"],[123,0,0,"Dark Red"],[255,99,132,"Light Red"],
+      [82,41,82,"Dark Purple"],[255,0,255,"Light Purple"],[255,222,0,"Dark Yellow"],[255,255,156,"Light Yellow"],
+      [82,82,82,"Dark Grey"],[214,214,214,"Light Grey"],[255,82,8,"Dark Orange"],[255,156,90,"Light Orange"],
+      [255,82,181,"Dark Pink"],[255,198,222,"Light Pink"],[82,49,0,"Dark Brown"],[181,165,132,"Light Brown"]
+    ];
+    // Distinct Janome entries handed out, in order, to colourless formats.
+    var PLACEHOLDER_SEQ = [10, 12, 6, 3, 8, 32, 13, 47, 28, 9, 42, 64, 22, 39, 74, 20];
+
+    function nearestJanome(r, g, b) {
+      var best = 1, bd = Infinity;
+      for (var i = 1; i < PALETTE.length; i++) {
+        var p = PALETTE[i];
+        var d = (p[0] - r) * (p[0] - r) + (p[1] - g) * (p[1] - g) + (p[2] - b) * (p[2] - b);
+        if (d < bd) { bd = d; best = i; }
+      }
+      return best;
+    }
+
+    /* Collects cmds + per-block colours/labels while a parser runs.
+       Consecutive colour changes collapse (the later one re-threads
+       the block); a change before the first stitch just sets the
+       first block's colour. */
+    function ImportBuilder() {
+      this.cmds = [];
+      this.colors = [null];
+      this.labels = [null];
+      this.block = 0;
+    }
+    ImportBuilder.prototype.stitch = function (dx, dy) { this.cmds.push({ t: "s", dx: dx, dy: dy }); };
+    ImportBuilder.prototype.jump = function (dx, dy) { this.cmds.push({ t: "j", dx: dx, dy: dy }); };
+    ImportBuilder.prototype.trim = function (dx, dy) { this.jump(dx || 0, dy || 0); }; // JEF: a trim is a jump
+    ImportBuilder.prototype.setColor = function (janome, label) {
+      if (janome != null) this.colors[this.block] = janome;
+      if (label) this.labels[this.block] = label;
+    };
+    ImportBuilder.prototype.setBlockColor = function (i, janome, label) {
+      this.colors[i] = janome;
+      this.labels[i] = label || null;
+    };
+    ImportBuilder.prototype.colorChange = function (dx, dy, janome, label) {
+      if (this.cmds.length === 0) {
+        if (dx || dy) this.jump(dx, dy);
+        this.setColor(janome, label);
+        return;
+      }
+      if (this.cmds[this.cmds.length - 1].t === "c") {
+        if (dx || dy) this.jump(dx, dy);
+        this.setColor(janome, label);
+        return;
+      }
+      this.cmds.push({ t: "c", dx: dx, dy: dy });
+      this.block++;
+      if (janome != null) this.colors[this.block] = janome;
+      if (label) this.labels[this.block] = label;
+      else if (this.labels[this.block] === undefined) this.labels[this.block] = null;
+    };
+    ImportBuilder.prototype.finalize = function () {
+      var blocks = this.block + 1;
+      var colors = [], labels = [];
+      for (var i = 0; i < blocks; i++) {
+        colors.push(this.colors[i] != null ? this.colors[i] : PLACEHOLDER_SEQ[i % PLACEHOLDER_SEQ.length]);
+        labels.push(this.labels[i] || null);
+      }
+      return { cmds: this.cmds, colors: colors, labels: labels };
+    };
+
+    function asciiAt(u8, off, len) {
+      var s = "";
+      for (var i = 0; i < len && off + i < u8.length; i++) s += String.fromCharCode(u8[off + i]);
+      return s;
+    }
+
+    /* ---------------- DST (Tajima) ----------------
+       512-byte ASCII header, then 3-byte records; bytes 0-1 hold the
+       move in balanced ternary (±1/3/9/27/81 per axis), byte 2 flags:
+       ..11 = stitch, 10..11 jump, 110..11 colour change, 1111..11 end. */
+    function parseDST(buf) {
+      var u8 = new Uint8Array(buf);
+      if (buf.byteLength < 515) throw new Error("File is too small to be a DST design.");
+      var b = new ImportBuilder();
+      function bit(v, p) { return (v >> p) & 1; }
+      function decodeX(b0, b1, b2) {
+        return bit(b2, 2) * 81 - bit(b2, 3) * 81 + bit(b1, 2) * 27 - bit(b1, 3) * 27 +
+               bit(b0, 2) * 9 - bit(b0, 3) * 9 + bit(b1, 0) * 3 - bit(b1, 1) * 3 +
+               bit(b0, 0) - bit(b0, 1);
+      }
+      function decodeY(b0, b1, b2) {
+        var y = bit(b2, 5) * 81 - bit(b2, 4) * 81 + bit(b1, 5) * 27 - bit(b1, 4) * 27 +
+                bit(b0, 5) * 9 - bit(b0, 4) * 9 + bit(b1, 7) * 3 - bit(b1, 6) * 3 +
+                bit(b0, 7) - bit(b0, 6);
+        return -y; // DST is y-up; pyembroidery negates into editor space
+      }
+      var pos = 512;
+      while (pos + 3 <= u8.length) {
+        var b0 = u8[pos], b1 = u8[pos + 1], b2 = u8[pos + 2];
+        pos += 3;
+        var dx = decodeX(b0, b1, b2), dy = decodeY(b0, b1, b2);
+        if ((b2 & 0xF3) === 0xF3) break;                       // end
+        if ((b2 & 0xC3) === 0xC3) b.colorChange(dx, dy);       // colour change / stop
+        else if ((b2 & 0x83) === 0x83) b.jump(dx, dy);         // jump (incl. sequin toggle family)
+        else b.stitch(dx, dy);
+      }
+      return b.finalize();
+    }
+
+    /* ---------------- EXP (Melco) ----------------
+       2-byte stitch records; 0x80 introduces a 4-byte command record:
+       0x80 trim, 0x04 jump, 0x01 colour change, 0x02 stitch. */
+    function parseEXP(buf) {
+      var u8 = new Uint8Array(buf);
+      var b = new ImportBuilder();
+      var pos = 0;
+      while (pos + 2 <= u8.length) {
+        var b0 = u8[pos], b1 = u8[pos + 1];
+        pos += 2;
+        if (b0 !== 0x80) { b.stitch(s8(b0), -s8(b1)); continue; }
+        if (pos + 2 > u8.length) break;
+        var x = s8(u8[pos]), y = -s8(u8[pos + 1]);
+        pos += 2;
+        if (b1 === 0x80) b.trim();
+        else if (b1 === 0x02) b.stitch(x, y);
+        else if (b1 === 0x04) b.jump(x, y);
+        else if (b1 === 0x01) { b.colorChange(0, 0); if (x || y) b.jump(x, y); }
+        else break; // unknown control = end
+      }
+      return b.finalize();
+    }
+
+    /* ---------------- PEC block (shared by .pec and .pes) ----------------
+       laPos = offset of the "LA:" label tag (byte 8 in a standalone
+       .pec; the offset stored at PES header +8 in a .pes). */
+    function parsePECBlock(u8, dv, laPos, b) {
+      var pos = laPos + 3;              // skip "LA:"
+      pos += 16;                        // label text
+      pos += 0xF;
+      pos += 2;                         // thumbnail stride + height
+      pos += 0xC;
+      if (pos >= u8.length) throw new Error("Truncated PEC header.");
+      var cc = s8(u8[pos]); pos += 1;   // colour count - 1 (0xFF = no colours)
+      var count = cc + 1;
+      if (count < 0) count = 0;
+      if (count > 512) throw new Error("Implausible PEC colour count.");
+      var idx = [];
+      for (var i = 0; i < count; i++) idx.push(pos + i < u8.length ? u8[pos + i] : 0);
+      pos += count;
+      pos += 0x1D0 - cc;                // rest of the 512-byte header section
+      pos += 3;                         // stitch-block end offset (not needed)
+      pos += 0x0B;                      // second-section fields (sizes etc.)
+      for (i = 0; i < count; i++) {
+        var rgb = PEC_RGB[idx[i] % PEC_RGB.length];
+        if (rgb) b.setBlockColor(i, nearestJanome(rgb[0], rgb[1], rgb[2]), rgb[3]);
+        else b.setBlockColor(i, 1, null); // PEC index 0 = no thread
+      }
+      function s12(v) { v &= 0xFFF; return v > 0x7FF ? v - 0x1000 : v; }
+      function s7(v) { return v > 63 ? v - 128 : v; }
+      while (pos + 2 <= u8.length) {
+        var v1 = u8[pos], v2 = u8[pos + 1];
+        if (v1 === 0xFF && v2 === 0x00) break;              // end
+        pos += 2;
+        if (v1 === 0xFE && v2 === 0xB0) { pos += 1; b.colorChange(0, 0); continue; }
+        var jump = false, trim = false, x, y;
+        if (v1 & 0x80) {
+          if (v1 & 0x20) trim = true;
+          if (v1 & 0x10) jump = true;
+          if (pos >= u8.length) break;
+          x = s12((v1 << 8) | v2);
+          v2 = u8[pos]; pos += 1;
+        } else x = s7(v1);
+        if (v2 & 0x80) {
+          if (v2 & 0x20) trim = true;
+          if (v2 & 0x10) jump = true;
+          if (pos >= u8.length) break;
+          y = s12((v2 << 8) | u8[pos]);
+          pos += 1;
+        } else y = s7(v2);
+        if (jump) b.jump(x, y);
+        else if (trim) b.trim(x, y);
+        else b.stitch(x, y);
+      }
+    }
+    function parsePECFile(buf) {
+      var u8 = new Uint8Array(buf), dv = new DataView(buf);
+      var b = new ImportBuilder();
+      parsePECBlock(u8, dv, 8, b); // "#PEC0001" magic is 8 bytes, "LA:" follows
+      return b.finalize();
+    }
+    function parsePES(buf) {
+      var u8 = new Uint8Array(buf), dv = new DataView(buf);
+      if (asciiAt(u8, 0, 8) === "#PEC0001") return parsePECFile(buf);
+      if (buf.byteLength < 16) throw new Error("File is too small to be a PES design.");
+      var pecOff = dv.getUint32(8, true);
+      if (pecOff + 3 > buf.byteLength || asciiAt(u8, pecOff, 3) !== "LA:")
+        throw new Error("Could not find the PEC stitch block inside this PES file.");
+      var b = new ImportBuilder();
+      parsePECBlock(u8, dv, pecOff, b);
+      return b.finalize();
+    }
+
+    /* ---------------- VP3 (Husqvarna Viking / Pfaff) ----------------
+       Big-endian, "%vsm%" magic. Per colour block: start position and
+       bounds in 1/1000 mm, a thread record (RGB + name), then stitch
+       bytes — 2-byte short form; 0x80 0x01 frames a 4-byte long-form
+       move closed by 0x80 0x02; 0x80 0x03 is a trim. Long-form moves
+       past the 25.5 mm max stitch length are jumps; shorter ones are
+       long stitches (pyembroidery reads all long forms as stitches —
+       real VP3 files use the long form for both, so length decides). */
+    function parseVP3(buf) {
+      var u8 = new Uint8Array(buf), dv = new DataView(buf);
+      if (buf.byteLength < 40) throw new Error("File is too small to be a VP3 design.");
+      var pos = 6; // "%vsm%\0"
+      var dec = new TextDecoder("utf-8");
+      function skipStr() { var n = dv.getUint16(pos, false); pos += 2 + n; }
+      function readStr8() {
+        var n = dv.getUint16(pos, false); pos += 2;
+        var s = dec.decode(u8.subarray(pos, pos + n));
+        pos += n;
+        return s;
+      }
+      skipStr();                        // "Produced by … Software Ltd"
+      pos += 7;
+      skipStr();                        // comments
+      pos += 32;
+      var centerX = dv.getInt32(pos, false) / 100; pos += 4;
+      var centerY = -dv.getInt32(pos, false) / 100; pos += 4;
+      pos += 27;
+      skipStr();
+      pos += 24;
+      skipStr();                        // "Produced by …" again
+      var countColors = dv.getUint16(pos, false); pos += 2;
+      if (countColors < 1 || countColors > 512) throw new Error("Implausible VP3 colour count.");
+      var b = new ImportBuilder();
+      var curX = 0, curY = 0;
+      for (var i = 0; i < countColors; i++) {
+        pos += 3;                       // 00 05 00 block tag
+        var dist = dv.getUint32(pos, false); pos += 4;
+        var blockEnd = dist + pos;
+        if (blockEnd > buf.byteLength) blockEnd = buf.byteLength;
+        var startX = dv.getInt32(pos, false) / 100 + centerX; pos += 4;
+        var startY = -dv.getInt32(pos, false) / 100 + centerY; pos += 4;
+        // thread record
+        var nSub = u8[pos]; pos += 1;
+        pos += 1;                       // transition
+        var rgb = null;
+        for (var m = 0; m < nSub; m++) {
+          rgb = (u8[pos] << 16) | (u8[pos + 1] << 8) | u8[pos + 2];
+          pos += 3 + 1 + 2;             // RGB + parts byte + colour length
+        }
+        pos += 2;                       // thread type + weight
+        var catalog = readStr8();
+        var desc = readStr8();
+        readStr8();                     // brand
+        var janome = rgb != null ? nearestJanome((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF) : null;
+        var label = desc || catalog || null;
+        if (i === 0) b.setColor(janome, label);
+        else b.colorChange(0, 0, janome, label);
+        pos += 15;
+        pos += 3;                       // 0A F6 00 stitch-data tag
+        var end = blockEnd;
+        if (startX !== curX || startY !== curY) {
+          b.jump(Math.round(startX - curX), Math.round(startY - curY));
+          curX = startX; curY = startY;
+        }
+        var j = pos;
+        while (j + 1 < end && j + 1 < u8.length) {
+          var bx = u8[j], by = u8[j + 1];
+          j += 2;
+          if (bx !== 0x80) {
+            b.stitch(s8(bx), s8(by));
+            curX += s8(bx); curY += s8(by);
+            continue;
+          }
+          if (by === 0x01) {            // long form
+            if (j + 4 > u8.length) break;
+            var lx = dv.getInt16(j, false), ly = dv.getInt16(j + 2, false);
+            j += 4;
+            if (Math.abs(lx) > 255 || Math.abs(ly) > 255) b.jump(lx, ly);
+            else b.stitch(lx, ly);
+            curX += lx; curY += ly;
+            j += 2;                     // closing 0x80 0x02
+          } else if (by === 0x03) {
+            b.trim();
+          } // 0x80 0x02 on its own: no effect
+        }
+        pos = blockEnd;
+      }
+      return b.finalize();
+    }
+
+    /* ---------------- XXX (Singer / Compucon) ----------------
+       Stitch data at 0x100; colour count (u16le) at 0x27. Records:
+       plain 2-byte stitch; 0x7D/0x7E + s16le pair = big jump;
+       0x7F introduces a 4-byte command (0x01 jump, 0x03 trim,
+       0x08 / 0x0A-0x17 colour change, 0x7F / 0x18 end). After the
+       end code (+2 bytes) come colour-count big-endian RGB values. */
+    function parseXXX(buf) {
+      var u8 = new Uint8Array(buf), dv = new DataView(buf);
+      if (buf.byteLength < 0x102) throw new Error("File is too small to be an XXX design.");
+      var numColors = dv.getUint16(0x27, true);
+      var b = new ImportBuilder();
+      var pos = 0x100, endHit = false;
+      while (pos < u8.length) {
+        var b1 = u8[pos]; pos += 1;
+        if (b1 === 0x7D || b1 === 0x7E) {
+          if (pos + 4 > u8.length) break;
+          var mx = dv.getInt16(pos, true), my = dv.getInt16(pos + 2, true);
+          pos += 4;
+          b.jump(mx, -my);
+          continue;
+        }
+        if (pos >= u8.length) break;
+        var b2 = u8[pos]; pos += 1;
+        if (b1 !== 0x7F) { b.stitch(s8(b1), -s8(b2)); continue; }
+        if (pos + 2 > u8.length) break;
+        var b3 = u8[pos], b4 = u8[pos + 1]; pos += 2;
+        if (b2 === 0x01) b.jump(s8(b3), -s8(b4));
+        else if (b2 === 0x03) b.trim(s8(b3), -s8(b4));
+        else if (b2 === 0x08 || (b2 >= 0x0A && b2 <= 0x17)) b.colorChange(0, 0);
+        else if (b2 === 0x7F || b2 === 0x18) { endHit = true; break; }
+        // other 0x7F codes: ignored, keep reading
+      }
+      if (endHit) {
+        pos += 2;
+        for (var i = 0; i < numColors; i++) {
+          if (pos + 4 > u8.length) break;
+          var v = dv.getUint32(pos, false) & 0xFFFFFF; pos += 4;
+          b.setBlockColor(i, nearestJanome((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF), null);
+        }
+      }
+      return b.finalize();
+    }
+
+    /* ---------------- HUS (Husqvarna Viking, older) ----------------
+       Header holds stitch/colour counts, extents, and the offsets of
+       three separately compressed streams (commands, X deltas, Y
+       deltas) using the EmbCompress Huffman + LZSS scheme. Colours
+       are indices into the fixed 29-entry Husqvarna palette. */
+    function husExpand(data, uncompressedSize) {
+      var bitPos = 0, blockElements = -1, charHuff = null, distHuff = null;
+      function getBits(start, len) {
+        if (len === 0) return 0;
+        var endPos = start + len - 1;
+        var sb = Math.floor(start / 8), eb = Math.floor(endPos / 8);
+        var value = 0;
+        for (var i = sb; i <= eb; i++) value = (value << 8) | (i < data.length ? data[i] : 0);
+        var unused = (8 - ((endPos + 1) % 8)) % 8;
+        return (value >> unused) & ((1 << len) - 1);
+      }
+      function peek(n) { return getBits(bitPos, n); }
+      function pop(n) { var v = peek(n); bitPos += n; return v; }
+      function readVarLen() {
+        var m = pop(3);
+        if (m !== 7) return m;
+        for (var q = 0; q < 13; q++) { if (pop(1) === 1) m += 1; else break; }
+        return m;
+      }
+      function buildTable(lengths, def) {
+        var width = 0, i;
+        for (i = 0; i < lengths.length; i++) if (lengths[i] > width) width = lengths[i];
+        if (width === 0) return { table: null, lengths: lengths, def: def, width: 0 };
+        var table = [], size = 1 << width;
+        for (var bl = 1; bl <= width; bl++) {
+          size /= 2;
+          for (i = 0; i < lengths.length; i++)
+            if (lengths[i] === bl) for (var k = 0; k < size; k++) table.push(i);
+        }
+        return { table: table, lengths: lengths, def: def, width: width };
+      }
+      function lookup(h, bits) {
+        if (!h || !h.table) return [h ? h.def : 0, 0];
+        var v = h.table[bits >> (16 - h.width)];
+        return [v, h.lengths[v]];
+      }
+      function loadCharLengthHuffman() {
+        var count = pop(5);
+        if (count === 0) return { table: null, lengths: null, def: pop(5), width: 0 };
+        var lengths = [], index = 0, i;
+        for (i = 0; i < count; i++) lengths.push(0);
+        while (index < count) {
+          if (index === 3) index += pop(2); // special skip at index 3
+          lengths[index] = readVarLen();
+          index += 1;
+        }
+        return buildTable(lengths, 8);
+      }
+      function loadCharHuffman(lenHuff) {
+        var count = pop(9);
+        if (count === 0) return { table: null, lengths: null, def: pop(9), width: 0 };
+        var lengths = [], index = 0, i;
+        for (i = 0; i < count; i++) lengths.push(0);
+        while (index < count) {
+          var h = lookup(lenHuff, peek(16));
+          var c = h[0];
+          bitPos += h[1];
+          if (c === 0) index += 1;
+          else if (c === 1) index += 3 + pop(4);
+          else if (c === 2) index += 20 + pop(9);
+          else { lengths[index] = c - 2; index += 1; }
+        }
+        return buildTable(lengths, 0);
+      }
+      function loadDistHuffman() {
+        var count = pop(5);
+        if (count === 0) return { table: null, lengths: null, def: pop(5), width: 0 };
+        var lengths = [];
+        for (var i = 0; i < count; i++) lengths.push(readVarLen());
+        return buildTable(lengths, 0);
+      }
+      function loadBlock() {
+        blockElements = pop(16);
+        charHuff = loadCharHuffman(loadCharLengthHuffman());
+        distHuff = loadDistHuffman();
+      }
+      function getToken() {
+        if (blockElements <= 0) loadBlock();
+        blockElements -= 1;
+        var h = lookup(charHuff, peek(16));
+        bitPos += h[1];
+        return h[0];
+      }
+      function getPosition() {
+        var h = lookup(distHuff, peek(16));
+        bitPos += h[1];
+        if (h[0] === 0) return 0;
+        var v = h[0] - 1;
+        return (1 << v) + pop(v);
+      }
+      var out = [], bitsTotal = data.length * 8, guard = 0;
+      while (bitsTotal > bitPos && out.length <= uncompressedSize) {
+        if (++guard > uncompressedSize + 1024) break; // corrupt-stream guard
+        var ch = getToken();
+        if (ch <= 255) out.push(ch);
+        else if (ch === 510) break;
+        else {
+          var len = ch - 253, back = getPosition() + 1, position = out.length - back;
+          if (position < 0) break;
+          for (var k = 0; k < len; k++) out.push(out[position + k]);
+        }
+      }
+      return out;
+    }
+    function parseHUS(buf) {
+      var u8 = new Uint8Array(buf), dv = new DataView(buf);
+      if (buf.byteLength < 0x2C) throw new Error("File is too small to be a HUS design.");
+      var numStitches = dv.getUint32(4, true);
+      var numColors = dv.getUint32(8, true);
+      var cmdOff = dv.getUint32(20, true), xOff = dv.getUint32(24, true), yOff = dv.getUint32(28, true);
+      if (numColors > 512 || numStitches > 5000000 ||
+          !(cmdOff >= 0x2A && xOff > cmdOff && yOff > xOff && yOff <= buf.byteLength))
+        throw new Error("HUS header doesn't check out — not a valid HUS file.");
+      var b = new ImportBuilder(), i;
+      for (i = 0; i < numColors; i++) {
+        var at = 0x2A + 2 * i;
+        if (at + 2 > buf.byteLength) break;
+        var rgb = HUS_RGB[dv.getUint16(at, true) % HUS_RGB.length];
+        b.setBlockColor(i, nearestJanome(rgb[0], rgb[1], rgb[2]), rgb[3]);
+      }
+      var cmdD = husExpand(u8.subarray(cmdOff, xOff), numStitches);
+      var xD = husExpand(u8.subarray(xOff, yOff), numStitches);
+      var yD = husExpand(u8.subarray(yOff), numStitches);
+      var n = Math.min(cmdD.length, xD.length, yD.length);
+      for (i = 0; i < n; i++) {
+        var cmd = cmdD[i], x = s8(xD[i]), y = -s8(yD[i]);
+        if (cmd === 0x80) b.stitch(x, y);
+        else if (cmd === 0x81) b.jump(x, y);
+        else if (cmd === 0x84) b.colorChange(x, y);
+        else if (cmd === 0x88) b.trim(x, y);
+        else break; // 0x90 end, or an unmapped command
+      }
+      return b.finalize();
+    }
+
+    /* ---------------- SEW (Janome) ----------------
+       u16le colour count + that many u16le Janome-chart indices
+       (same chart as JEF, so indices carry straight over), stitch
+       records at 0x1D78 in the EXP-like 2/4-byte encoding. */
+    function parseSEW(buf) {
+      var u8 = new Uint8Array(buf), dv = new DataView(buf);
+      if (buf.byteLength < 0x1D78 + 2) throw new Error("File is too small to be a SEW design.");
+      var count = dv.getUint16(0, true);
+      if (count > 512) throw new Error("Implausible SEW colour count.");
+      var b = new ImportBuilder(), i;
+      for (i = 0; i < count; i++)
+        b.setBlockColor(i, dv.getUint16(2 + 2 * i, true) % PALETTE.length, null);
+      var pos = 0x1D78;
+      while (pos + 2 <= u8.length) {
+        var b0 = u8[pos], b1 = u8[pos + 1];
+        pos += 2;
+        if (b0 !== 0x80) { b.stitch(s8(b0), -s8(b1)); continue; }
+        if (pos + 2 > u8.length) break;
+        var x = s8(u8[pos]), y = -s8(u8[pos + 1]);
+        pos += 2;
+        if (b1 & 1) b.colorChange(0, 0);
+        else if (b1 === 0x04 || b1 === 0x02) b.jump(x, y);
+        else if (b1 === 0x10) b.stitch(x, y);
+        else break;
+      }
+      return b.finalize();
+    }
+
+    /* ---------------- U01 (Barudan) ----------------
+       Header to 0x100, then 3-byte records: control, |dy|, |dx|.
+       Control bits 0x20/0x40 negate dx/dy; low 5 bits are the
+       command (0 stitch, 1 jump, 2-5 fast/slow variants, 6/7 trim,
+       8 stop, 9-0x17 needle change, 0x18 end). No colours — needle
+       changes and stops become colour blocks with placeholders. */
+    function parseU01(buf) {
+      var u8 = new Uint8Array(buf);
+      if (buf.byteLength < 0x100 + 3) throw new Error("File is too small to be a U01 design.");
+      var b = new ImportBuilder();
+      var pos = 0x100;
+      while (pos + 3 <= u8.length) {
+        var ctrl = u8[pos], dx = u8[pos + 2], dy = -u8[pos + 1];
+        pos += 3;
+        if (ctrl & 0x20) dx = -dx;
+        if (ctrl & 0x40) dy = -dy;
+        var cmd = ctrl & 0x1F;
+        if (cmd === 0x00) b.stitch(dx, dy);
+        else if (cmd === 0x01) b.jump(dx, dy);
+        else if (cmd === 0x02 || cmd === 0x04) { if (dx || dy) b.stitch(dx, dy); }
+        else if (cmd === 0x03 || cmd === 0x05) { if (dx || dy) b.jump(dx, dy); }
+        else if (cmd === 0x06 || cmd === 0x07) b.trim(dx, dy);
+        else if (cmd === 0x08 || (cmd >= 0x09 && cmd <= 0x17)) {
+          b.colorChange(0, 0);
+          if (dx || dy) b.jump(dx, dy);
+        }
+        else break; // 0x18 end, 0x2B postfix, or unknown
+      }
+      return b.finalize();
+    }
+
+    /* ---------------- SVG import ----------------
+       SVG is vector artwork, not stitches: this traces each shape's
+       outline into a running-stitch run sampled at ~2.5 mm. Filled
+       shapes are traced as their outline (no fill stitching).
+       Supports path (M L H V C S Q T A Z), line, polyline, polygon,
+       rect, circle, ellipse, nested transforms, <use> references to
+       shapes/groups/symbols in <defs>, and stroke/fill colours mapped
+       to the nearest Janome thread. Text and raster <image> content
+       cannot be traced and produce an explanatory error instead. */
+    var SVG_NAMED_COLORS = {
+      black:[0,0,0], white:[255,255,255], red:[255,0,0], green:[0,128,0], blue:[0,0,255],
+      yellow:[255,255,0], orange:[255,165,0], purple:[128,0,128], pink:[255,192,203],
+      brown:[165,42,42], gray:[128,128,128], grey:[128,128,128], silver:[192,192,192],
+      maroon:[128,0,0], olive:[128,128,0], lime:[0,255,0], aqua:[0,255,255], cyan:[0,255,255],
+      teal:[0,128,128], navy:[0,0,128], fuchsia:[255,0,255], magenta:[255,0,255],
+      gold:[255,215,0], beige:[245,245,220], ivory:[255,255,240], coral:[255,127,80],
+      salmon:[250,128,114], khaki:[240,230,140], lavender:[230,230,250], violet:[238,130,238],
+      indigo:[75,0,130], turquoise:[64,224,208], tan:[210,180,140], skyblue:[135,206,235],
+      crimson:[220,20,60], darkred:[139,0,0], darkgreen:[0,100,0], darkblue:[0,0,139],
+      lightblue:[173,216,230], lightgreen:[144,238,144], hotpink:[255,105,180],
+      orchid:[218,112,214], plum:[221,160,221], sienna:[160,82,45], steelblue:[70,130,180],
+      seagreen:[46,139,87], forestgreen:[34,139,34], firebrick:[178,34,34],
+      chocolate:[210,105,30], tomato:[255,99,71], royalblue:[65,105,225],
+      slategray:[112,128,144], slategrey:[112,128,144], darkorange:[255,140,0],
+      deeppink:[255,20,147], dodgerblue:[30,144,255], limegreen:[50,205,50],
+      mediumblue:[0,0,205], springgreen:[0,255,127], saddlebrown:[139,69,19],
+      peru:[205,133,63], rosybrown:[188,143,143], sandybrown:[244,164,96],
+      wheat:[245,222,179], snow:[255,250,250], azure:[240,255,255], linen:[250,240,230]
+    };
+    function svgParseColor(str) {
+      if (!str) return null;
+      var s = String(str).trim().toLowerCase();
+      if (s === "none" || s === "transparent" || s.indexOf("url(") === 0) return null;
+      if (s[0] === "#") {
+        var h = s.slice(1);
+        if (/^[0-9a-f]{3}$/.test(h)) return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)];
+        if (/^[0-9a-f]{6}$/.test(h) || /^[0-9a-f]{8}$/.test(h))
+          return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+        return null;
+      }
+      var m = s.match(/^rgba?\(([^)]*)\)$/);
+      if (m) {
+        var parts = m[1].split(",").map(function (v) {
+          v = v.trim();
+          return v.endsWith("%") ? Math.round(parseFloat(v) * 2.55) : Math.round(parseFloat(v));
+        });
+        if (parts.length >= 3 && parts.slice(0, 3).every(isFinite)) return parts.slice(0, 3);
+        return null;
+      }
+      return SVG_NAMED_COLORS[s] || null;
+    }
+    function parseXMLTree(text) {
+      var i = 0, n = text.length, stack = [], root = null;
+      function decodeEntities(s) {
+        return s.replace(/&(#x?[0-9a-fA-F]+|\w+);/g, function (mm, e) {
+          if (e[0] === "#") {
+            var code = (e[1] === "x" || e[1] === "X") ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+            return isFinite(code) ? String.fromCharCode(code) : mm;
+          }
+          return { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" }[e] || mm;
+        });
+      }
+      function tagEnd(from) {
+        var q = null;
+        for (var k = from; k < n; k++) {
+          var ch = text[k];
+          if (q) { if (ch === q) q = null; }
+          else if (ch === "\"" || ch === "'") q = ch;
+          else if (ch === ">") return k;
+        }
+        return -1;
+      }
+      while (i < n) {
+        var lt = text.indexOf("<", i);
+        if (lt === -1) break;
+        if (text.startsWith("<!--", lt)) { var e1 = text.indexOf("-->", lt); i = e1 === -1 ? n : e1 + 3; continue; }
+        if (text.startsWith("<![CDATA[", lt)) { var e2 = text.indexOf("]]>", lt); i = e2 === -1 ? n : e2 + 3; continue; }
+        if (text.startsWith("<?", lt)) { var e3 = text.indexOf("?>", lt); i = e3 === -1 ? n : e3 + 2; continue; }
+        if (text.startsWith("<!", lt)) { var e4 = text.indexOf(">", lt); i = e4 === -1 ? n : e4 + 1; continue; }
+        var gt = tagEnd(lt + 1);
+        if (gt === -1) break;
+        var inside = text.slice(lt + 1, gt);
+        i = gt + 1;
+        if (inside[0] === "/") { stack.pop(); continue; }
+        var selfClose = /\/\s*$/.test(inside);
+        if (selfClose) inside = inside.replace(/\/\s*$/, "");
+        var sp = inside.search(/\s/);
+        var tag = (sp === -1 ? inside : inside.slice(0, sp)).toLowerCase();
+        if (tag.indexOf(":") !== -1) tag = tag.slice(tag.indexOf(":") + 1); // strip ns prefix (svg:path → path)
+        var attrStr = sp === -1 ? "" : inside.slice(sp + 1);
+        var attrs = {}, re = /([\w:.-]+)\s*=\s*("([^"]*)"|'([^']*)')/g, am;
+        while ((am = re.exec(attrStr))) attrs[am[1]] = decodeEntities(am[3] !== undefined ? am[3] : am[4]);
+        var node = { tag: tag, attrs: attrs, children: [], parent: stack.length ? stack[stack.length - 1] : null };
+        if (node.parent) node.parent.children.push(node);
+        if (!root) root = node;
+        if (!selfClose) stack.push(node);
+      }
+      return root;
+    }
+    var SVG_IDENT = [1, 0, 0, 1, 0, 0];
+    function svgMatMul(m1, m2) {
+      return [
+        m1[0] * m2[0] + m1[2] * m2[1], m1[1] * m2[0] + m1[3] * m2[1],
+        m1[0] * m2[2] + m1[2] * m2[3], m1[1] * m2[2] + m1[3] * m2[3],
+        m1[0] * m2[4] + m1[2] * m2[5] + m1[4], m1[1] * m2[4] + m1[3] * m2[5] + m1[5]
+      ];
+    }
+    function svgMatApply(m, p) { return [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]]; }
+    function svgParseTransform(str) {
+      var m = SVG_IDENT.slice();
+      var re = /([a-zA-Z]+)\s*\(([^)]*)\)/g, mm;
+      while ((mm = re.exec(str))) {
+        var args = mm[2].trim().split(/[\s,]+/).filter(function (v) { return v !== ""; }).map(Number);
+        var f = null;
+        if (mm[1] === "matrix" && args.length >= 6) f = args.slice(0, 6);
+        else if (mm[1] === "translate") f = [1, 0, 0, 1, args[0] || 0, args.length > 1 ? args[1] : 0];
+        else if (mm[1] === "scale") f = [args[0] || 0, 0, 0, args.length > 1 ? args[1] : (args[0] || 0), 0, 0];
+        else if (mm[1] === "rotate") {
+          var rad = (args[0] || 0) * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+          f = [cos, sin, -sin, cos, 0, 0];
+          if (args.length >= 3)
+            f = svgMatMul(svgMatMul([1, 0, 0, 1, args[1], args[2]], f), [1, 0, 0, 1, -args[1], -args[2]]);
+        }
+        else if (mm[1] === "skewX") f = [1, 0, Math.tan((args[0] || 0) * Math.PI / 180), 1, 0, 0];
+        else if (mm[1] === "skewY") f = [1, Math.tan((args[0] || 0) * Math.PI / 180), 0, 1, 0, 0];
+        if (f) m = svgMatMul(m, f);
+      }
+      return m;
+    }
+    function svgResample(pts, spacing, closed) {
+      var seq = closed && pts.length > 1 ? pts.concat([pts[0]]) : pts.slice();
+      if (seq.length < 2) return seq.slice();
+      var cum = [0], i;
+      for (i = 1; i < seq.length; i++)
+        cum.push(cum[i - 1] + Math.hypot(seq[i][0] - seq[i - 1][0], seq[i][1] - seq[i - 1][1]));
+      var total = cum[cum.length - 1];
+      if (total === 0) return [seq[0]];
+      if (total <= spacing) {
+        // Shorter than one stitch step: sampling would collapse the shape
+        // to a single point and it would vanish from the design. Keep a
+        // decimated copy of its own vertices so it survives as a tiny
+        // loop / line instead.
+        var step = Math.max(1, Math.ceil(seq.length / 12)), kept = [];
+        for (var q = 0; q < seq.length; q += step) kept.push(seq[q]);
+        if (kept[kept.length - 1] !== seq[seq.length - 1]) kept.push(seq[seq.length - 1]);
+        return kept;
+      }
+      var out = [seq[0]], seg = 1;
+      for (var d = spacing; d < total; d += spacing) {
+        while (seg < cum.length - 1 && cum[seg] < d) seg++;
+        var segLen = cum[seg] - cum[seg - 1];
+        var f = segLen === 0 ? 0 : (d - cum[seg - 1]) / segLen;
+        out.push([seq[seg - 1][0] + (seq[seg][0] - seq[seg - 1][0]) * f,
+                  seq[seg - 1][1] + (seq[seg][1] - seq[seg - 1][1]) * f]);
+      }
+      out.push(seq[seq.length - 1]);
+      return out;
+    }
+    function svgParsePathD(d, flatStep) {
+      var tokens = [], re = /([a-zA-Z])|(-?\d*\.?\d+(?:e[-+]?\d+)?)/g, tm;
+      while ((tm = re.exec(d))) tokens.push(tm[1] !== undefined ? tm[1] : parseFloat(tm[2]));
+      var subs = [], cur = null, i = 0;
+      var cx = 0, cy = 0, startX = 0, startY = 0, cmd = null;
+      var prevCubic = null, prevQuad = null; // second control points, absolute
+      function newSub(x, y) { cur = { pts: [[x, y]], closed: false }; subs.push(cur); cx = startX = x; cy = startY = y; }
+      function lineTo(x, y) { cur.pts.push([x, y]); cx = x; cy = y; }
+      function cubicTo(c1x, c1y, c2x, c2y, x, y) {
+        var p0 = [cx, cy];
+        var est = Math.hypot(c1x - p0[0], c1y - p0[1]) + Math.hypot(c2x - c1x, c2y - c1y) + Math.hypot(x - c2x, y - c2y);
+        var nseg = Math.max(2, Math.min(160, Math.ceil(est / flatStep)));
+        for (var k = 1; k <= nseg; k++) {
+          var t = k / nseg, u = 1 - t;
+          cur.pts.push([
+            u * u * u * p0[0] + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * x,
+            u * u * u * p0[1] + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * y
+          ]);
+        }
+        cx = x; cy = y; prevCubic = [c2x, c2y];
+      }
+      function quadTo(qx, qy, x, y) {
+        var p0 = [cx, cy];
+        var est = Math.hypot(qx - p0[0], qy - p0[1]) + Math.hypot(x - qx, y - qy);
+        var nseg = Math.max(2, Math.min(160, Math.ceil(est / flatStep)));
+        for (var k = 1; k <= nseg; k++) {
+          var t = k / nseg, u = 1 - t;
+          cur.pts.push([
+            u * u * p0[0] + 2 * u * t * qx + t * t * x,
+            u * u * p0[1] + 2 * u * t * qy + t * t * y
+          ]);
+        }
+        cx = x; cy = y; prevQuad = [qx, qy];
+      }
+      function arcTo(rx, ry, rot, largeArc, sweep, x, y) {
+        if (rx === 0 || ry === 0) { lineTo(x, y); return; }
+        rx = Math.abs(rx); ry = Math.abs(ry);
+        var phi = rot * Math.PI / 180, cosP = Math.cos(phi), sinP = Math.sin(phi);
+        var dx = (cx - x) / 2, dy = (cy - y) / 2;
+        var x1p = cosP * dx + sinP * dy, y1p = -sinP * dx + cosP * dy;
+        var lambda = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+        if (lambda > 1) { var sq = Math.sqrt(lambda); rx *= sq; ry *= sq; }
+        var num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
+        var den = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
+        var co = (den === 0 ? 0 : Math.sqrt(Math.max(0, num / den))) * (largeArc !== sweep ? 1 : -1);
+        var cxp = co * rx * y1p / ry, cyp = -co * ry * x1p / rx;
+        var ccx = cosP * cxp - sinP * cyp + (cx + x) / 2;
+        var ccy = sinP * cxp + cosP * cyp + (cy + y) / 2;
+        function ang(ux, uy, vx, vy) {
+          var a = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+          return a;
+        }
+        var th1 = ang(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
+        var dth = ang((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
+        if (!sweep && dth > 0) dth -= Math.PI * 2;
+        if (sweep && dth < 0) dth += Math.PI * 2;
+        var nseg = Math.max(2, Math.min(200, Math.ceil(Math.abs(dth) * Math.max(rx, ry) / flatStep)));
+        for (var k = 1; k <= nseg; k++) {
+          var th = th1 + dth * (k / nseg);
+          var ex = rx * Math.cos(th), ey = ry * Math.sin(th);
+          cur.pts.push([ccx + cosP * ex - sinP * ey, ccy + sinP * ex + cosP * ey]);
+        }
+        cx = x; cy = y;
+      }
+      function num() { return i < tokens.length && typeof tokens[i] === "number" ? tokens[i++] : null; }
+      while (i < tokens.length) {
+        if (typeof tokens[i] === "string") { cmd = tokens[i++]; }
+        if (!cmd) break;
+        var rel = cmd === cmd.toLowerCase();
+        var up = cmd.toUpperCase();
+        if (up === "Z") {
+          if (cur) { cur.closed = true; cx = startX; cy = startY; }
+          prevCubic = prevQuad = null;
+          cmd = null;
+          continue;
+        }
+        if (up === "M") {
+          var mx = num(), my = num();
+          if (mx === null || my === null) break;
+          if (rel) { mx += cx; my += cy; }
+          newSub(mx, my);
+          prevCubic = prevQuad = null;
+          cmd = rel ? "l" : "L"; // subsequent pairs are linetos
+          continue;
+        }
+        if (!cur) newSub(cx, cy);
+        if (up === "L") {
+          var lx = num(), ly = num();
+          if (lx === null || ly === null) break;
+          if (rel) { lx += cx; ly += cy; }
+          lineTo(lx, ly); prevCubic = prevQuad = null;
+        } else if (up === "H") {
+          var hx = num();
+          if (hx === null) break;
+          lineTo(rel ? cx + hx : hx, cy); prevCubic = prevQuad = null;
+        } else if (up === "V") {
+          var vy = num();
+          if (vy === null) break;
+          lineTo(cx, rel ? cy + vy : vy); prevCubic = prevQuad = null;
+        } else if (up === "C") {
+          var a1 = num(), a2 = num(), a3 = num(), a4 = num(), a5 = num(), a6 = num();
+          if (a6 === null) break;
+          if (rel) { a1 += cx; a2 += cy; a3 += cx; a4 += cy; a5 += cx; a6 += cy; }
+          cubicTo(a1, a2, a3, a4, a5, a6); prevQuad = null;
+        } else if (up === "S") {
+          var s1 = num(), s2 = num(), s3 = num(), s4 = num();
+          if (s4 === null) break;
+          if (rel) { s1 += cx; s2 += cy; s3 += cx; s4 += cy; }
+          var rcx = prevCubic ? 2 * cx - prevCubic[0] : cx;
+          var rcy = prevCubic ? 2 * cy - prevCubic[1] : cy;
+          cubicTo(rcx, rcy, s1, s2, s3, s4); prevQuad = null;
+        } else if (up === "Q") {
+          var q1 = num(), q2 = num(), q3 = num(), q4 = num();
+          if (q4 === null) break;
+          if (rel) { q1 += cx; q2 += cy; q3 += cx; q4 += cy; }
+          quadTo(q1, q2, q3, q4); prevCubic = null;
+        } else if (up === "T") {
+          var t1 = num(), t2 = num();
+          if (t2 === null) break;
+          if (rel) { t1 += cx; t2 += cy; }
+          var rqx = prevQuad ? 2 * cx - prevQuad[0] : cx;
+          var rqy = prevQuad ? 2 * cy - prevQuad[1] : cy;
+          quadTo(rqx, rqy, t1, t2); prevCubic = null;
+        } else if (up === "A") {
+          var r1 = num(), r2 = num(), r3 = num(), f1 = num(), f2 = num(), ax = num(), ay = num();
+          if (ay === null) break;
+          if (rel) { ax += cx; ay += cy; }
+          arcTo(r1, r2, r3, f1 === 1, f2 === 1, ax, ay);
+          prevCubic = prevQuad = null;
+        } else break;
+      }
+      return subs;
+    }
+    function svgShapeSubpaths(node, flatStep) {
+      var a = node.attrs;
+      function fval(name, dflt) { var v = parseFloat(a[name]); return isFinite(v) ? v : dflt; }
+      if (node.tag === "path") return a.d ? svgParsePathD(a.d, flatStep) : [];
+      if (node.tag === "line")
+        return [{ pts: [[fval("x1", 0), fval("y1", 0)], [fval("x2", 0), fval("y2", 0)]], closed: false }];
+      if (node.tag === "polyline" || node.tag === "polygon") {
+        var vals = (a.points || "").trim().split(/[\s,]+/).filter(function (v) { return v !== ""; }).map(Number);
+        var pts = [];
+        for (var i = 0; i + 1 < vals.length; i += 2) pts.push([vals[i], vals[i + 1]]);
+        return pts.length ? [{ pts: pts, closed: node.tag === "polygon" }] : [];
+      }
+      if (node.tag === "rect") {
+        var x = fval("x", 0), y = fval("y", 0), w = fval("width", 0), h = fval("height", 0);
+        if (w <= 0 || h <= 0) return [];
+        var rx = Math.min(fval("rx", fval("ry", 0)), w / 2), ry = Math.min(fval("ry", fval("rx", 0)), h / 2);
+        if (rx <= 0 || ry <= 0)
+          return [{ pts: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], closed: true }];
+        var pts2 = [], corners = [
+          [x + w - rx, y + ry, 0], [x + rx, y + ry, 1], [x + rx, y + h - ry, 2], [x + w - rx, y + h - ry, 3]
+        ];
+        // walk corners: top-right, bottom-right, bottom-left, top-left arcs
+        var arcs = [
+          [x + w - rx, y + ry, -Math.PI / 2], [x + w - rx, y + h - ry, 0],
+          [x + rx, y + h - ry, Math.PI / 2], [x + rx, y + ry, Math.PI]
+        ];
+        arcs.forEach(function (arc) {
+          var nseg = Math.max(2, Math.min(24, Math.ceil((Math.PI / 2) * Math.max(rx, ry) / flatStep)));
+          for (var k = 0; k <= nseg; k++) {
+            var th = arc[2] + (Math.PI / 2) * (k / nseg);
+            pts2.push([arc[0] + rx * Math.cos(th), arc[1] + ry * Math.sin(th)]);
+          }
+        });
+        return [{ pts: pts2, closed: true }];
+      }
+      if (node.tag === "circle" || node.tag === "ellipse") {
+        var ccx = fval("cx", 0), ccy = fval("cy", 0);
+        var erx = node.tag === "circle" ? fval("r", 0) : fval("rx", 0);
+        var ery = node.tag === "circle" ? fval("r", 0) : fval("ry", 0);
+        if (erx <= 0 || ery <= 0) return [];
+        var nseg = Math.max(12, Math.min(200, Math.ceil(2 * Math.PI * Math.max(erx, ery) / flatStep)));
+        var pts3 = [];
+        for (var k = 0; k < nseg; k++) {
+          var th = (k / nseg) * Math.PI * 2;
+          pts3.push([ccx + erx * Math.cos(th), ccy + ery * Math.sin(th)]);
+        }
+        return [{ pts: pts3, closed: true }];
+      }
+      return [];
+    }
+    function svgLenToMM(v) {
+      if (v == null) return null;
+      var m = String(v).trim().match(/^([-\d.]+)\s*(px|mm|cm|in|pt|pc|%)?$/);
+      if (!m) return null;
+      var val = parseFloat(m[1]), unit = m[2] || "px";
+      if (unit === "%") return null;
+      var f = { px: 25.4 / 96, mm: 1, cm: 10, in: 25.4, pt: 25.4 / 72, pc: 25.4 / 6 }[unit];
+      return val * f;
+    }
+    function parseSVG(text) {
+      var root = parseXMLTree(text);
+      if (!root) throw new Error("Could not parse the SVG file.");
+      var svg = root.tag === "svg" ? root : null;
+      if (!svg) (function find(node) {
+        if (svg) return;
+        if (node.tag === "svg") { svg = node; return; }
+        node.children.forEach(find);
+      })(root);
+      if (!svg) throw new Error("No <svg> element in this file.");
+      var vb = null;
+      var vbStr = svg.attrs.viewBox || svg.attrs.viewbox;
+      if (vbStr) {
+        var parts = vbStr.trim().split(/[\s,]+/).map(Number);
+        if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) vb = parts;
+      }
+      // Index every element by id so <use href="#…"> references resolve.
+      var idMap = {};
+      (function indexIds(node) {
+        if (node.attrs && node.attrs.id) idMap[node.attrs.id] = node;
+        node.children.forEach(indexIds);
+      })(root);
+      var stats = { text: 0, image: 0, useBad: 0 };
+      var wMM = svgLenToMM(svg.attrs.width), hMM = svgLenToMM(svg.attrs.height);
+      var mmPU; // millimetres per user unit
+      if (vb) mmPU = (wMM ? wMM / vb[2] : hMM ? hMM / vb[3] : 25.4 / 96);
+      else mmPU = 25.4 / 96;
+      var SPACING = 25; // 2.5 mm, in 0.1 mm editor units
+      var flatStep = SPACING / (mmPU * 10) / 2;
+      if (!(flatStep > 0) || !isFinite(flatStep)) flatStep = 1;
+      var runs = [];
+      var SHAPES = { path: 1, line: 1, polyline: 1, polygon: 1, rect: 1, circle: 1, ellipse: 1 };
+      function styleProp(a, name) {
+        if (a.style) {
+          var decls = a.style.split(";");
+          for (var i = 0; i < decls.length; i++) {
+            var kv = decls[i].split(":");
+            if (kv.length === 2 && kv[0].trim().toLowerCase() === name) return kv[1].trim();
+          }
+        }
+        return a[name] !== undefined ? a[name] : null;
+      }
+      function hiddenBy(a) {
+        var disp = styleProp(a, "display"), vis = styleProp(a, "visibility");
+        return (disp && disp.toLowerCase() === "none") || (vis && (vis.toLowerCase() === "hidden" || vis.toLowerCase() === "collapse"));
+      }
+      function walk(node, mat, ctx, depth) {
+        if (node.tag === "defs" || node.tag === "symbol" || node.tag === "clippath" ||
+            node.tag === "title" || node.tag === "desc" ||
+            node.tag === "metadata" || node.tag === "style" || node.tag === "script") return;
+        var a = node.attrs;
+        var hidden = ctx.hidden || hiddenBy(a);
+        var m = a.transform ? svgMatMul(mat, svgParseTransform(a.transform)) : mat;
+        var fill = styleProp(a, "fill"), stroke = styleProp(a, "stroke");
+        var nctx = {
+          hidden: hidden,
+          fill: fill !== null ? fill : ctx.fill,
+          stroke: stroke !== null ? stroke : ctx.stroke
+        };
+        if (node.tag === "text") stats.text++;
+        if (node.tag === "image") stats.image++;
+        if (node.tag === "use") {
+          // A <use> stamps a copy of the element it references (often a
+          // shape or group parked in <defs>, which is never drawn
+          // directly). Without this, use-based SVGs trace nothing at all.
+          if (!hidden && depth < 12) {
+            var href = a.href || a["xlink:href"];
+            var target = href && href.charAt(0) === "#" ? idMap[href.slice(1)] : null;
+            if (target) {
+              var ux = parseFloat(a.x), uy = parseFloat(a.y);
+              var um = svgMatMul(m, [1, 0, 0, 1, isFinite(ux) ? ux : 0, isFinite(uy) ? uy : 0]);
+              if (target.tag === "symbol") {
+                for (var si2 = 0; si2 < target.children.length; si2++)
+                  walk(target.children[si2], um, nctx, depth + 1);
+              } else {
+                walk(target, um, nctx, depth + 1);
+              }
+            } else stats.useBad++;
+          }
+          return;
+        }
+        if (!hidden && SHAPES[node.tag]) {
+          var subs = svgShapeSubpaths(node, flatStep);
+          var colStr = (nctx.stroke && nctx.stroke.toLowerCase() !== "none") ? nctx.stroke
+                     : (nctx.fill && nctx.fill.toLowerCase() !== "none") ? nctx.fill : "#000000";
+          var rgb = svgParseColor(colStr) || [0, 0, 0];
+          var janome = nearestJanome(rgb[0], rgb[1], rgb[2]);
+          for (var si = 0; si < subs.length; si++) {
+            var pts = subs[si].pts.map(function (p) {
+              var t = svgMatApply(m, p);
+              return [t[0] * mmPU * 10, -t[1] * mmPU * 10]; // SVG y is down; editor y is up
+            });
+            var rs = svgResample(pts, SPACING, subs[si].closed).map(function (p) {
+              return [Math.round(p[0]), Math.round(p[1])];
+            });
+            var clean = [];
+            for (var k = 0; k < rs.length; k++)
+              if (!clean.length || clean[clean.length - 1][0] !== rs[k][0] || clean[clean.length - 1][1] !== rs[k][1])
+                clean.push(rs[k]);
+            if (clean.length >= 2) runs.push({ janome: janome, pts: clean });
+          }
+        }
+        for (var ci = 0; ci < node.children.length; ci++) walk(node.children[ci], m, nctx, depth);
+      }
+      var startMat = vb ? [1, 0, 0, 1, -vb[0], -vb[1]] : SVG_IDENT.slice();
+      walk(svg, startMat, { hidden: false, fill: null, stroke: null }, 0);
+      if (!runs.length) {
+        // Name the actual blocker — a generic "no shapes" left users
+        // staring at a blank canvas with no idea what to fix.
+        if (stats.text && !stats.image)
+          throw new Error("This SVG is live text, not outlines — there are no paths to trace. Open it in a drawing program (e.g. Inkscape), select the text and convert it to paths (Path → Object to Path), then save and open the new file.");
+        if (stats.image)
+          throw new Error("This SVG only wraps a picture (a raster <image>), not vector outlines — there is nothing to trace into stitches. You need the vector version of this design.");
+        if (stats.useBad)
+          throw new Error("This SVG's shapes are <use> references to elements that aren't in the file, so nothing could be traced.");
+        throw new Error("No drawable shapes (paths, lines, rects, circles…) found in the SVG.");
+      }
+      // Scale down proportionally if the artwork is bigger than 190 mm.
+      var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      runs.forEach(function (r) { r.pts.forEach(function (p) {
+        if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+        if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+      }); });
+      var maxDim = Math.max(maxX - minX, maxY - minY), scaled = false;
+      if (maxDim > 1900) {
+        var f = 1900 / maxDim;
+        runs.forEach(function (r) { r.pts.forEach(function (p) {
+          p[0] = Math.round(p[0] * f); p[1] = Math.round(p[1] * f);
+        }); });
+        scaled = "down";
+      } else if (maxDim > 0 && maxDim < 250) {
+        // SVG user units are screen pixels by default here, so small
+        // artwork (an icon with a 24-unit viewBox, say) imported at
+        // ~6 mm across — effectively invisible in a 200 mm hoop view.
+        // Scale tiny artwork up to an 80 mm field so it can be seen
+        // and sewn; finishImport re-centres it in the hoop.
+        var f2 = 800 / maxDim;
+        runs.forEach(function (r) { r.pts.forEach(function (p) {
+          p[0] = Math.round(p[0] * f2); p[1] = Math.round(p[1] * f2);
+        }); });
+        scaled = "up";
+      }
+      var b = new ImportBuilder(), cur = [0, 0], curJanome = null;
+      runs.forEach(function (run) {
+        if (run.janome !== curJanome) { b.colorChange(0, 0, run.janome, null); curJanome = run.janome; }
+        run.pts.forEach(function (p, idx) {
+          var dx = p[0] - cur[0], dy = p[1] - cur[1];
+          if (idx === 0) { if (dx || dy) b.jump(dx, dy); }
+          else b.stitch(dx, dy);
+          cur = p;
+        });
+      });
+      var out = b.finalize();
+      out.svgShapes = runs.length;
+      out.svgScaled = scaled;
+      return out;
+    }
+
+    /* ---------------- import dispatch ----------------
+       Detects the format from file content first (magic / header),
+       falls back to the extension for the headerless formats, and
+       returns a ready-to-use doc, centred, with a sensible hoop. */
+    var IMPORT_NOTES = {
+      DST: "DST carries no thread colours, so placeholder Janome colours were assigned per block — re-thread them in the Thread colours panel. Trims (3+ jumps) import as jumps.",
+      EXP: "EXP carries no thread colours, so placeholder Janome colours were assigned per block — re-thread them in the Thread colours panel.",
+      U01: "U01 carries no thread colours, so placeholder Janome colours were assigned; needle changes and stops became colour blocks.",
+      PES: "Thread colours were mapped from the Brother (PEC) palette to the nearest Janome threads.",
+      PEC: "Thread colours were mapped from the Brother (PEC) palette to the nearest Janome threads.",
+      VP3: "Thread colours were mapped to the nearest Janome threads and the VP3 thread names kept as block labels. Long framed moves past 25.5 mm imported as jumps.",
+      XXX: "Thread colours were mapped from the file's RGB colour table to the nearest Janome threads.",
+      HUS: "Thread colours were mapped from the Husqvarna palette to the nearest Janome threads.",
+      SEW: "SEW uses the Janome thread chart, so colours carried over directly.",
+      SVG: "SVG is vector artwork, not stitches: each shape's outline was traced into running stitches at about 2.5 mm spacing. Filled shapes are traced as outlines only — no fill stitching."
+    };
+    function jefPlausible(u8, dv) {
+      if (u8.length < 0x74) return false;
+      var cc = dv.getUint32(0x18, true);
+      var off = dv.getUint32(0x00, true);
+      return cc >= 1 && cc <= 512 && off === 116 + 8 * cc && off < u8.length;
+    }
+    function finishImport(parsed, format, fileName) {
+      if (!parsed.cmds.length)
+        throw new Error("No stitches found in this " + format + " file.");
+      var d = newDoc();
+      d.cmds = parsed.cmds;
+      d.colors = parsed.colors;
+      d.labels = parsed.labels;
+      // Centre the design on the hoop centre by folding the offset
+      // into the first move, and pick the smallest hoop that fits.
+      var x = 0, y = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (var i = 0; i < d.cmds.length; i++) {
+        x += d.cmds[i].dx; y += d.cmds[i].dy;
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+      var cx = Math.round((minX + maxX) / 2), cy = Math.round((minY + maxY) / 2);
+      d.cmds[0].dx -= cx; d.cmds[0].dy -= cy;
+      var w = maxX - minX, h = maxY - minY;
+      var order = [1, 0, 3, 2, 4]; // hoop codes by increasing area
+      d.hoop = 4;
+      for (i = 0; i < order.length; i++) {
+        var hp = HOOPS[order[i]];
+        if (w <= hp.w && h <= hp.h) { d.hoop = hp.code; break; }
+      }
+      var note = IMPORT_NOTES[format] || "";
+      if (format === "SVG") {
+        note = "Traced " + parsed.svgShapes + " shape outline" + (parsed.svgShapes === 1 ? "" : "s") +
+               " into running stitches at about 2.5 mm spacing" +
+               (parsed.svgScaled === "down" ? ", scaled down to fit a 190 mm field" :
+                parsed.svgScaled === "up" ? ", scaled up to an 80 mm field (the file's own size was under 25 mm)" : "") +
+               ". Filled shapes are traced as outlines only — no fill stitching.";
+      }
+      var base = fileName.replace(/\.[^.]*$/, "");
+      return {
+        doc: d, format: format, saveName: base + ".jef",
+        message: "Imported " + fileName + " (" + format + ") — " + fmtCount(d.cmds.length) + " records, " +
+                 d.colors.length + " colour block" + (d.colors.length > 1 ? "s" : "") +
+                 ", centred in a " + HOOPS[d.hoop].label + " hoop." + (note ? " " + note : "")
+      };
+    }
+    function fmtCount(n) { return n.toLocaleString("en-US"); }
+    function importDesign(buf, fileName) {
+      var u8 = new Uint8Array(buf), dv = new DataView(buf);
+      var ext = (fileName.split(".").pop() || "").toLowerCase();
+      var head8 = asciiAt(u8, 0, 8);
+      if (head8.indexOf("#PES") === 0) return finishImport(parsePES(buf), "PES", fileName);
+      if (head8.indexOf("#PEC") === 0) return finishImport(parsePECFile(buf), "PEC", fileName);
+      if (head8.indexOf("%vsm%") === 0) return finishImport(parseVP3(buf), "VP3", fileName);
+      var headText = asciiAt(u8, 0, Math.min(1024, u8.length));
+      if (headText.indexOf("<svg") !== -1)
+        return finishImport(parseSVG(new TextDecoder("utf-8").decode(buf)), "SVG", fileName);
+      if (asciiAt(u8, 0, 3) === "LA:" && buf.byteLength >= 512)
+        return finishImport(parseDST(buf), "DST", fileName);
+      if (ext === "jef" || jefPlausible(u8, dv)) {
+        var d = parseJEF(buf);
+        return {
+          doc: d, format: "JEF", saveName: fileName,
+          message: "Opened " + fileName + " — " + fmtCount(d.cmds.length) + " records, " +
+                   d.colors.length + " colour block" + (d.colors.length > 1 ? "s" : "") +
+                   (d.dateStr ? ", written " + d.dateStr : "") + "."
+        };
+      }
+      if (ext === "exp") return finishImport(parseEXP(buf), "EXP", fileName);
+      if (ext === "xxx") return finishImport(parseXXX(buf), "XXX", fileName);
+      if (ext === "hus") return finishImport(parseHUS(buf), "HUS", fileName);
+      if (ext === "sew") return finishImport(parseSEW(buf), "SEW", fileName);
+      if (ext === "u01") return finishImport(parseU01(buf), "U01", fileName);
+      if (ext === "svg") return finishImport(parseSVG(new TextDecoder("utf-8").decode(buf)), "SVG", fileName);
+      throw new Error("not a recognised embroidery file — expected JEF, PES, PEC, DST, EXP, VP3, XXX, HUS, SEW, U01 or SVG.");
+    }
+    </script>
+    <script>
+    "use strict";
+    /* ---------------- app state ---------------- */
+    var cv = document.getElementById("cv");
+    var ctx = cv.getContext("2d");
+    var wrap = document.getElementById("canvasWrap");
+    var view = { cx: 0, cy: 0, scale: 0.35 }; // scale: px per 0.1mm unit
+    var tool = "select";
+    var penKind = "s";
+    var selection = new Set();       // point indices (1..cmds.length)
+    var highlightBlock = -1;         // colour block to isolate, -1 = none
+    var previewFrac = 1;             // sew preview: fraction of points shown
+    var playing = false, playStart = 0, playFrom = 0;
+    var undoStack = [], redoStack = [];
+    var statusTimer = null;
+
+    function snapshot() { return JSON.stringify({ hoop: doc.hoop, colors: doc.colors, labels: doc.labels, cmds: doc.cmds }); }
+    function restore(s) {
+      var o = JSON.parse(s);
+      doc.hoop = o.hoop; doc.colors = o.colors; doc.cmds = o.cmds;
+      doc.labels = o.labels || o.colors.map(function () { return null; });
+      while (doc.labels.length < doc.colors.length) doc.labels.push(null);
+      doc.labels.length = doc.colors.length;
+      computeAbs(); selection.clear(); highlightBlock = -1;
+    }
+    function pushHistory() {
+      undoStack.push(snapshot());
+      if (undoStack.length > 80) undoStack.shift();
+      redoStack.length = 0;
+      syncUndoBtns();
+    }
+    function syncUndoBtns() {
+      document.getElementById("btnUndo").disabled = undoStack.length === 0;
+      document.getElementById("btnRedo").disabled = redoStack.length === 0;
+    }
+    function setStatus(msg, isErr) {
+      var el = document.getElementById("statusMsg");
+      el.textContent = msg || "";
+      el.className = isErr ? "err" : "";
+      document.getElementById("sbHint").textContent = msg || "";
+      if (statusTimer) clearTimeout(statusTimer);
+      if (msg && !isErr) statusTimer = setTimeout(function () { el.textContent = ""; }, 6000);
+    }
+
+    /* ---------------- demo pattern ---------------- */
+    function demoDoc() {
+      var d = newDoc();
+      d.hoop = 2;
+      d.colors = [6, 9, 13]; // Green stem, Pink petals, Gold centre
+      d.labels = [null, null, null];
+      var cmds = [];
+      var cur = { x: 0, y: 0 };
+      function move(kind, tx, ty) {
+        cmds.push({ t: kind, dx: Math.round(tx - cur.x), dy: Math.round(ty - cur.y) });
+        cur = { x: Math.round(tx), y: Math.round(ty) };
+      }
+      function lineTo(tx, ty) { move("s", tx, ty); }
+      // stem: gentle curve from bottom centre up to flower centre (0, 120)
+      move("j", 0, -520);
+      var t, i, a;
+      for (i = 1; i <= 24; i++) {
+        t = i / 24;
+        lineTo(Math.sin(t * Math.PI) * 36 * (1 - t), -520 + t * 640);
+      }
+      // leaf: out to the left and back
+      move("j", 8, -260);
+      for (i = 1; i <= 10; i++) { t = i / 10; lineTo(8 - Math.sin(t * Math.PI) * 150, -260 + Math.sin(t * Math.PI * 0.9) * 55 - t * 20); }
+      for (i = 1; i <= 10; i++) { t = i / 10; lineTo(-142 + t * 150, -215 - Math.sin(t * Math.PI) * 40); }
+      // colour change to petals
+      move("c", 0, 120);
+      // 8 petals: ellipse loops around centre (0,120)
+      var petals = 8, R = 185;
+      for (var p = 0; p < petals; p++) {
+        a = (p / petals) * Math.PI * 2;
+        var tipX = Math.cos(a) * R, tipY = 120 + Math.sin(a) * R;
+        move("j", 0, 120);
+        for (i = 1; i <= 14; i++) {
+          t = i / 14;
+          var bx = Math.cos(a) * R * Math.sin(t * Math.PI);
+          var by = 120 + Math.sin(a) * R * Math.sin(t * Math.PI);
+          var px = bx + Math.cos(a + Math.PI / 2) * Math.sin(t * Math.PI) * 52 * (t < 0.5 ? 1 : -1) * (1 - Math.abs(t - 0.5));
+          var py = by + Math.sin(a + Math.PI / 2) * Math.sin(t * Math.PI) * 52 * (t < 0.5 ? 1 : -1) * (1 - Math.abs(t - 0.5));
+          lineTo(px, py);
+        }
+        lineTo(0, 120);
+      }
+      // colour change to centre: concentric circles
+      move("c", 0, 120);
+      var radii = [64, 44, 24];
+      for (var r = 0; r < radii.length; r++) {
+        move("j", radii[r], 120);
+        for (i = 1; i <= 28; i++) {
+          a = (i / 28) * Math.PI * 2;
+          lineTo(Math.cos(a) * radii[r], 120 + Math.sin(a) * radii[r]);
+        }
+      }
+      d.cmds = cmds;
+      return d;
+    }
+
+    /* ---------------- view / rendering ---------------- */
+    function resize() {
+      var r = wrap.getBoundingClientRect();
+      var dpr = window.devicePixelRatio || 1;
+      cv.width = Math.max(1, Math.round(r.width * dpr));
+      cv.height = Math.max(1, Math.round(r.height * dpr));
+      draw();
+    }
+    function toScreen(p) {
+      var w = cv.width / (window.devicePixelRatio || 1), h = cv.height / (window.devicePixelRatio || 1);
+      return { x: w / 2 + (p.x - view.cx) * view.scale, y: h / 2 - (p.y - view.cy) * view.scale };
+    }
+    function toDesign(px, py) {
+      var w = cv.width / (window.devicePixelRatio || 1), h = cv.height / (window.devicePixelRatio || 1);
+      return { x: view.cx + (px - w / 2) / view.scale, y: view.cy - (py - h / 2) / view.scale };
+    }
+    function fitView() {
+      var r = wrap.getBoundingClientRect();
+      var hoop = HOOPS[doc.hoop];
+      var b = bounds();
+      var wU = Math.max(hoop.w, b.maxX - b.minX) * 1.12;
+      var hU = Math.max(hoop.h, b.maxY - b.minY) * 1.12;
+      view.scale = Math.min(r.width / wU, r.height / hU);
+      view.cx = (b.minX + b.maxX) / 2; view.cy = (b.minY + b.maxY) / 2;
+      if (doc.cmds.length === 0) { view.cx = 0; view.cy = 0; }
+      draw();
+    }
+    function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+    function draw() {
+      if (!doc) return;
+      var dpr = window.devicePixelRatio || 1;
+      var w = cv.width / dpr, h = cv.height / dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      var pts = absCache;
+      var hoop = HOOPS[doc.hoop];
+      var tl = toScreen({ x: -hoop.w / 2, y: hoop.h / 2 });
+      var br = toScreen({ x: hoop.w / 2, y: -hoop.h / 2 });
+
+      // grid every 10 mm
+      if (document.getElementById("tglGrid").checked) {
+        var step = 100 * view.scale;
+        if (step > 7) {
+          ctx.lineWidth = 1;
+          var ox = toScreen({ x: 0, y: 0 }).x, oy = toScreen({ x: 0, y: 0 }).y;
+          ctx.strokeStyle = cssVar("--grid");
+          ctx.beginPath();
+          for (var gx = ox % step; gx < w; gx += step) { ctx.moveTo(gx, 0); ctx.lineTo(gx, h); }
+          for (var gy = oy % step; gy < h; gy += step) { ctx.moveTo(0, gy); ctx.lineTo(w, gy); }
+          ctx.stroke();
+          ctx.strokeStyle = cssVar("--grid-major");
+          ctx.beginPath();
+          ctx.moveTo(ox, 0); ctx.lineTo(ox, h); ctx.moveTo(0, oy); ctx.lineTo(w, oy);
+          ctx.stroke();
+        }
+      }
+      // hoop outline
+      ctx.strokeStyle = cssVar("--hoop-line");
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([7, 4]);
+      ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+      ctx.setLineDash([]);
+
+      var showJumps = document.getElementById("tglJumps").checked;
+      var showPoints = document.getElementById("tglPoints").checked;
+      var limit = previewFrac >= 1 ? doc.cmds.length : Math.floor(previewFrac * doc.cmds.length);
+      if (limit > pts.length - 1) limit = pts.length - 1; // never read past the point cache
+      var block = 0;
+      // underlay for light threads
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      for (var pass = 0; pass < 2; pass++) {
+        block = 0;
+        for (var i = 0; i < limit; i++) {
+          var c = doc.cmds[i];
+          if (c.t === "c") { block++; continue; }
+          var p0 = toScreen(pts[i]), p1 = toScreen(pts[i + 1]);
+          var dim = highlightBlock >= 0 && block !== highlightBlock;
+          if (c.t === "j") {
+            if (pass === 0 && showJumps) {
+              ctx.strokeStyle = "rgba(140,140,140,0.55)";
+              ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+              ctx.setLineDash([]);
+            }
+            continue;
+          }
+          if (pass === 0) {
+            ctx.strokeStyle = "rgba(0,0,0,0.20)"; ctx.lineWidth = 3.4; ctx.globalAlpha = dim ? 0.25 : 1;
+          } else {
+            ctx.strokeStyle = palRGB(doc.colors[block]); ctx.lineWidth = 2.1; ctx.globalAlpha = dim ? 0.18 : 1;
+          }
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+      }
+      // needle points
+      if (showPoints || tool === "select" || tool === "erase") {
+        for (i = 1; i <= limit; i++) {
+          var sp = toScreen(pts[i]);
+          if (sp.x < -6 || sp.y < -6 || sp.x > w + 6 || sp.y > h + 6) continue;
+          ctx.fillStyle = selection.has(i) ? cssVar("--sel") : "rgba(90,96,104,0.75)";
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, selection.has(i) ? 4 : 2.4, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // selected points ring
+      selection.forEach(function (idx) {
+        if (idx > limit) return;
+        var sp2 = toScreen(pts[idx]);
+        ctx.strokeStyle = cssVar("--sel"); ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(sp2.x, sp2.y, 7, 0, Math.PI * 2); ctx.stroke();
+      });
+      // current end point marker
+      if (limit === doc.cmds.length && pts.length > 1) {
+        var ep = toScreen(pts[pts.length - 1]);
+        ctx.fillStyle = cssVar("--accent");
+        ctx.beginPath(); ctx.arc(ep.x, ep.y, 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
+      }
+      // marquee
+      if (marquee) {
+        var a = toScreen(marquee.a), bq = toScreen(marquee.b);
+        ctx.strokeStyle = cssVar("--sel"); ctx.lineWidth = 1;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(Math.min(a.x, bq.x), Math.min(a.y, bq.y), Math.abs(bq.x - a.x), Math.abs(bq.y - a.y));
+        ctx.setLineDash([]);
+      }
+    }
+
+    /* ---------------- stats / panels ---------------- */
+    function fmt(n) { return n.toLocaleString("en-US"); }
+    function refreshPanels() {
+      var stitches = 0, jumps = 0, changes = 0, thread = 0;
+      for (var i = 0; i < doc.cmds.length; i++) {
+        var c = doc.cmds[i];
+        if (c.t === "s") { stitches++; thread += Math.hypot(c.dx, c.dy); }
+        else if (c.t === "j") jumps++;
+        else changes++;
+      }
+      var b = bounds();
+      var wmm = (b.maxX - b.minX) / 10, hmm = (b.maxY - b.minY) / 10;
+      document.getElementById("stStitches").textContent = fmt(stitches);
+      document.getElementById("stColors").textContent = fmt(doc.colors.length);
+      document.getElementById("stSize").textContent = (Math.round(wmm * 10) / 10) + " × " + (Math.round(hmm * 10) / 10);
+      document.getElementById("stThread").textContent = (thread / 10000).toFixed(2) + " m";
+      document.getElementById("stJumps").textContent = fmt(jumps);
+      document.getElementById("stChanges").textContent = fmt(changes);
+      document.getElementById("hoopSel").value = String(doc.hoop);
+      var hoop = HOOPS[doc.hoop];
+      var warn = document.getElementById("hoopWarn");
+      if (doc.cmds.length && (b.maxX - b.minX > hoop.w || b.maxY - b.minY > hoop.h)) {
+        warn.textContent = "Design is " + Math.round(wmm) + " × " + Math.round(hmm) + " mm but the selected hoop is " + hoop.label + ". It will still save, but it won't fit this hoop on the machine.";
+        warn.className = "warn show";
+      } else warn.className = "warn";
+      // colour blocks
+      var counts = [], bi = 0;
+      counts[0] = 0;
+      for (i = 0; i < doc.cmds.length; i++) {
+        if (doc.cmds[i].t === "c") { bi++; counts[bi] = 0; }
+        else if (doc.cmds[i].t === "s") counts[bi]++;
+      }
+      var list = document.getElementById("blockList");
+      list.innerHTML = "";
+      doc.colors.forEach(function (ci, idx) {
+        var row = document.createElement("div");
+        row.className = "block-row" + (highlightBlock === idx ? " hl" : "");
+        var sw = document.createElement("div");
+        sw.className = "swatch"; sw.style.background = palRGB(ci);
+        var nm = document.createElement("div");
+        nm.className = "bname";
+        nm.innerHTML = "<div class='n'></div><div class='s'></div>";
+        var lbl = doc.labels && doc.labels[idx];
+        nm.querySelector(".n").textContent = lbl || palName(ci);
+        nm.querySelector(".s").textContent = (lbl ? "Janome #" + ci + " " + palName(ci) + " · " : "Janome #" + ci + " · ") + fmt(counts[idx] || 0) + " stitches";
+        var btn = document.createElement("button");
+        btn.type = "button"; btn.textContent = "Change…";
+        btn.addEventListener("click", function (ev) { ev.stopPropagation(); openPalette(idx); });
+        row.appendChild(sw); row.appendChild(nm); row.appendChild(btn);
+        row.addEventListener("click", function () {
+          highlightBlock = highlightBlock === idx ? -1 : idx;
+          refreshPanels(); draw();
+        });
+        list.appendChild(row);
+      });
+      refreshSelInfo();
+      var total = doc.cmds.length;
+      var shown = previewFrac >= 1 ? total : Math.floor(previewFrac * total);
+      document.getElementById("previewLabel").textContent =
+        previewFrac >= 1 ? "all " + fmt(total) + " points" : fmt(shown) + " / " + fmt(total) + " points";
+    }
+    function refreshSelInfo() {
+      var el = document.getElementById("selInfo");
+      var sb = document.getElementById("sbSel");
+      if (selection.size === 0) {
+        el.textContent = "Nothing selected. With the Select tool, click a point to select it, drag to move it, or drag empty canvas to marquee-select.";
+        sb.textContent = "no selection";
+        return;
+      }
+      var idxs = Array.from(selection).sort(function (a, b2) { return a - b2; });
+      sb.textContent = idxs.length + " point" + (idxs.length > 1 ? "s" : "") + " selected";
+      if (idxs.length === 1) {
+        var p = absCache[idxs[0]];
+        var c = doc.cmds[idxs[0] - 1];
+        var kind = c.t === "s" ? "stitch" : c.t === "j" ? "jump" : "colour change";
+        el.innerHTML = "Point <span class='mono'>#" + idxs[0] + "</span> — " + kind + " ending at " +
+          "<span class='mono'>x " + (p.x / 10).toFixed(1) + " mm · y " + (p.y / 10).toFixed(1) + " mm</span>" +
+          " in colour block " + (blockIndexAtCmd(idxs[0] - 1) + 1) + " (" + palName(doc.colors[blockIndexAtCmd(idxs[0] - 1)]) + ").";
+      } else {
+        el.textContent = idxs.length + " points selected. Drag any of them to move the group, or use the arrow keys to nudge.";
+      }
+    }
+    function afterChange(fit) {
+      computeAbs();
+      refreshPanels();
+      draw();
+      if (fit) fitView();
+    }
+
+    /* ---------------- structural edits ---------------- */
+    function insertCmdAt(pos, kind, tx, ty) {
+      // pos = number of cmds before insertion point (0..cmds.length)
+      var prev = absCache[pos];
+      var nc = { t: kind, dx: Math.round(tx - prev.x), dy: Math.round(ty - prev.y) };
+      if (kind === "c") {
+        var blk = blockIndexAtCmd(pos);
+        var prevColor = doc.colors[blk];
+        doc.colors.splice(blk + 1, 0, prevColor === 10 ? 12 : 10);
+        if (doc.labels) doc.labels.splice(blk + 1, 0, null);
+      }
+      doc.cmds.splice(pos, 0, nc);
+      absCache.splice(pos + 1, 0, { x: Math.round(tx), y: Math.round(ty) });
+      syncDeltas();
+    }
+    function deleteCmdAt(i) {
+      var c = doc.cmds[i];
+      if (c.t === "c") {
+        var blk = blockIndexAtCmd(i) + 1; // block this change starts
+        if (doc.colors.length > 1) {
+          doc.colors.splice(blk, 1);
+          if (doc.labels) doc.labels.splice(blk, 1);
+        }
+      }
+      doc.cmds.splice(i, 1);
+      absCache.splice(i + 1, 1);
+      syncDeltas();
+    }
+    function deleteSelected() {
+      if (selection.size === 0) return;
+      pushHistory();
+      var idxs = Array.from(selection).sort(function (a, b) { return b - a; });
+      idxs.forEach(function (p) { if (p >= 1 && p <= doc.cmds.length) deleteCmdAt(p - 1); });
+      selection.clear();
+      afterChange(false);
+      setStatus("Deleted " + idxs.length + " point" + (idxs.length > 1 ? "s" : "") + ".");
+    }
+    function insertionPos() {
+      if (selection.size === 1) return Array.from(selection)[0]; // insert after selected point
+      return doc.cmds.length;
+    }
+
+    /* ---------------- pointer interaction ---------------- */
+    var drag = null, marquee = null;
+    var pointers = new Map();
+    var pinch = null;
+    function evtPos(e) {
+      var r = cv.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+    function nearestPoint(px, py, maxPx) {
+      var best = -1, bd = maxPx;
+      for (var i = 1; i < absCache.length; i++) {
+        var s = toScreen(absCache[i]);
+        var d = Math.hypot(s.x - px, s.y - py);
+        if (d < bd) { bd = d; best = i; }
+      }
+      return best;
+    }
+    cv.addEventListener("pointerdown", function (e) {
+      cv.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        var arr = Array.from(pointers.values());
+        pinch = { d: Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y), cx: view.cx, cy: view.cy, scale: view.scale, mx: (arr[0].x + arr[1].x) / 2, my: (arr[0].y + arr[1].y) / 2 };
+        drag = null; marquee = null;
+        return;
+      }
+      var p = evtPos(e);
+      var dp = toDesign(p.x, p.y);
+      if (e.button === 1 || tool === "pan") {
+        drag = { mode: "pan", sx: p.x, sy: p.y, cx: view.cx, cy: view.cy };
+        return;
+      }
+      if (e.button !== 0) return;
+      if (tool === "pen") {
+        pushHistory();
+        var pos = insertionPos();
+        insertCmdAt(pos, penKind, dp.x, dp.y);
+        selection.clear(); selection.add(pos + 1);
+        afterChange(false);
+        return;
+      }
+      if (tool === "erase") {
+        var np = nearestPoint(p.x, p.y, 14);
+        if (np > 0) {
+          pushHistory();
+          deleteCmdAt(np - 1);
+          selection.clear();
+          afterChange(false);
+          setStatus("Point deleted.");
+        }
+        return;
+      }
+      // select tool
+      var hit = nearestPoint(p.x, p.y, 12);
+      if (hit > 0) {
+        if (e.shiftKey) {
+          if (selection.has(hit)) selection.delete(hit); else selection.add(hit);
+          refreshSelInfo(); draw();
+          return;
+        }
+        if (!selection.has(hit)) { selection.clear(); selection.add(hit); }
+        pushHistory();
+        drag = {
+          mode: "move", sx: dp.x, sy: dp.y,
+          orig: absCache.map(function (q) { return { x: q.x, y: q.y }; }),
+          moved: false
+        };
+        refreshSelInfo(); draw();
+      } else {
+        if (!e.shiftKey) { selection.clear(); refreshSelInfo(); }
+        marquee = { a: { x: Math.round(dp.x), y: Math.round(dp.y) }, b: { x: Math.round(dp.x), y: Math.round(dp.y) }, additive: e.shiftKey };
+        draw();
+      }
+    });
+    cv.addEventListener("pointermove", function (e) {
+      var p = evtPos(e);
+      var dp = toDesign(p.x, p.y);
+      document.getElementById("sbCursor").textContent =
+        "x " + (dp.x / 10).toFixed(1) + " mm · y " + (dp.y / 10).toFixed(1) + " mm";
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pointers.size === 2) {
+        var arr = Array.from(pointers.values());
+        var d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+        if (pinch.d > 0) view.scale = Math.max(0.02, Math.min(8, pinch.scale * d / pinch.d));
+        draw();
+        return;
+      }
+      if (!drag && !marquee) return;
+      if (marquee) {
+        marquee.b = { x: Math.round(dp.x), y: Math.round(dp.y) };
+        draw();
+        return;
+      }
+      if (drag.mode === "pan") {
+        view.cx = drag.cx - (p.x - drag.sx) / view.scale;
+        view.cy = drag.cy + (p.y - drag.sy) / view.scale;
+        draw();
+        return;
+      }
+      if (drag.mode === "move") {
+        var mx = Math.round(dp.x - drag.sx), my = Math.round(dp.y - drag.sy);
+        if (mx === 0 && my === 0) return;
+        drag.moved = true;
+        for (var i = 0; i < absCache.length; i++) {
+          absCache[i].x = drag.orig[i].x + (selection.has(i) ? mx : 0);
+          absCache[i].y = drag.orig[i].y + (selection.has(i) ? my : 0);
+        }
+        syncDeltas();
+        refreshPanels(); draw();
+      }
+    });
+    function endPointer(e) {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = null;
+      if (marquee) {
+        var x0 = Math.min(marquee.a.x, marquee.b.x), x1 = Math.max(marquee.a.x, marquee.b.x);
+        var y0 = Math.min(marquee.a.y, marquee.b.y), y1 = Math.max(marquee.a.y, marquee.b.y);
+        if (!marquee.additive) selection.clear();
+        for (var i = 1; i < absCache.length; i++) {
+          var q = absCache[i];
+          if (q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) selection.add(i);
+        }
+        marquee = null;
+        refreshSelInfo(); draw();
+      }
+      if (drag && drag.mode === "move") {
+        if (!drag.moved) { undoStack.pop(); syncUndoBtns(); } // click without drag: no history entry
+        else afterChange(false);
+      }
+      drag = null;
+    }
+    cv.addEventListener("pointerup", endPointer);
+    cv.addEventListener("pointercancel", endPointer);
+    cv.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var p = evtPos(e);
+      var before = toDesign(p.x, p.y);
+      var f = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      view.scale = Math.max(0.02, Math.min(8, view.scale * f));
+      var after = toDesign(p.x, p.y);
+      view.cx += before.x - after.x; view.cy += before.y - after.y;
+      draw();
+    }, { passive: false });
+
+    // drag & drop files
+    ["dragenter", "dragover"].forEach(function (ev) {
+      wrap.addEventListener(ev, function (e) { e.preventDefault(); wrap.classList.add("dragover"); });
+    });
+    ["dragleave", "drop"].forEach(function (ev) {
+      wrap.addEventListener(ev, function (e) { e.preventDefault(); wrap.classList.remove("dragover"); });
+    });
+    wrap.addEventListener("drop", function (e) {
+      var f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) loadFile(f);
+    });
+
+    /* ---------------- file I/O ---------------- */
+    function loadFile(f) {
+      f.arrayBuffer().then(function (buf) {
+        try {
+          var res = importDesign(buf, f.name);
+          pushHistory();
+          doc = res.doc;
+          computeAbs(); // absCache must match the new doc before setPreview/draw touch it
+          document.getElementById("fileName").value = res.saveName;
+          selection.clear(); highlightBlock = -1;
+          setPreview(1);
+          afterChange(true);
+          setStatus(res.message);
+        } catch (err) {
+          setStatus("Could not open " + f.name + ": " + err.message, true);
+        }
+      }).catch(function (err) { setStatus("Read failed: " + err.message, true); });
+    }
+    document.getElementById("fileInput").addEventListener("change", function (e) {
+      if (e.target.files[0]) loadFile(e.target.files[0]);
+      e.target.value = "";
+    });
+    document.getElementById("btnSave").addEventListener("click", function () {
+      try {
+        var buf = serializeJEF(doc);
+        var name = document.getElementById("fileName").value.trim() || "design.jef";
+        if (!/\.jef$/i.test(name)) name += ".jef";
+        var blob = new Blob([buf], { type: "application/octet-stream" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        setStatus("Saved " + name + " (" + fmt(buf.byteLength) + " bytes, stitch data at offset " + (116 + 8 * doc.colors.length) + ").");
+      } catch (err) {
+        setStatus("Save failed: " + err.message, true);
+      }
+    });
+    document.getElementById("btnNew").addEventListener("click", function () {
+      pushHistory();
+      doc = newDoc();
+      computeAbs(); // keep absCache in sync with the new doc before anything draws
+      document.getElementById("fileName").value = "untitled.jef";
+      selection.clear(); highlightBlock = -1; setPreview(1);
+      afterChange(true);
+      setStatus("New blank design. Pick the Pen tool and click the hoop to place stitches.");
+    });
+    document.getElementById("btnDemo").addEventListener("click", function () {
+      pushHistory();
+      doc = demoDoc();
+      computeAbs(); // keep absCache in sync with the new doc before anything draws
+      document.getElementById("fileName").value = "demo-flower.jef";
+      selection.clear(); highlightBlock = -1; setPreview(1);
+      afterChange(true);
+      setStatus("Demo flower loaded — 3 Janome threads on a 140 × 200 hoop. Edit it, or open your own .jef.");
+    });
+
+    /* ---------------- toolbar wiring ---------------- */
+    function setTool(t) {
+      tool = t;
+      document.querySelectorAll(".toolbtn").forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-tool") === t);
+      });
+      cv.style.cursor = t === "pan" ? "grab" : t === "pen" ? "crosshair" : "default";
+      draw();
+    }
+    document.querySelectorAll(".toolbtn").forEach(function (b) {
+      b.addEventListener("click", function () { setTool(b.getAttribute("data-tool")); });
+    });
+    document.getElementById("penStitch").addEventListener("click", function () {
+      penKind = "s";
+      this.classList.add("active"); document.getElementById("penJump").classList.remove("active");
+      setTool("pen");
+    });
+    document.getElementById("penJump").addEventListener("click", function () {
+      penKind = "j";
+      this.classList.add("active"); document.getElementById("penStitch").classList.remove("active");
+      setTool("pen");
+    });
+    document.getElementById("btnAddColor").addEventListener("click", function () {
+      pushHistory();
+      var pos = insertionPos();
+      var end = absCache[pos];
+      insertCmdAt(pos, "c", end.x, end.y);
+      selection.clear(); selection.add(pos + 1);
+      afterChange(false);
+      setStatus("Colour change inserted — new block uses Janome #" + doc.colors[blockIndexAtCmd(pos) + 1] + " (" + palName(doc.colors[blockIndexAtCmd(pos) + 1]) + "). Change it in the Thread colours panel.");
+    });
+    ["tglJumps", "tglPoints", "tglGrid"].forEach(function (id) {
+      document.getElementById(id).addEventListener("change", draw);
+    });
+    document.getElementById("zoomIn").addEventListener("click", function () { view.scale = Math.min(8, view.scale * 1.25); draw(); });
+    document.getElementById("zoomOut").addEventListener("click", function () { view.scale = Math.max(0.02, view.scale / 1.25); draw(); });
+    document.getElementById("zoomFit").addEventListener("click", fitView);
+    document.getElementById("hoopSel").addEventListener("change", function () {
+      pushHistory();
+      doc.hoop = parseInt(this.value, 10);
+      afterChange(true);
+    });
+    document.getElementById("btnDelSel").addEventListener("click", deleteSelected);
+    document.getElementById("btnSelAll").addEventListener("click", function () {
+      selection.clear();
+      for (var i = 1; i < absCache.length; i++) selection.add(i);
+      refreshSelInfo(); draw();
+    });
+    document.getElementById("btnSelNone").addEventListener("click", function () {
+      selection.clear(); highlightBlock = -1; refreshPanels(); draw();
+    });
+    document.getElementById("btnUndo").addEventListener("click", function () {
+      if (!undoStack.length) return;
+      redoStack.push(snapshot());
+      restore(undoStack.pop());
+      syncUndoBtns(); afterChange(false);
+    });
+    document.getElementById("btnRedo").addEventListener("click", function () {
+      if (!redoStack.length) return;
+      undoStack.push(snapshot());
+      restore(redoStack.pop());
+      syncUndoBtns(); afterChange(false);
+    });
+
+    /* transforms */
+    function transform(fn, label) {
+      if (doc.cmds.length === 0) { setStatus("Nothing to transform — the design is empty."); return; }
+      pushHistory();
+      var b = bounds();
+      var cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
+      for (var i = 0; i < absCache.length; i++) {
+        var r = fn(absCache[i].x, absCache[i].y, cx, cy);
+        absCache[i].x = Math.round(r[0]); absCache[i].y = Math.round(r[1]);
+      }
+      syncDeltas();
+      afterChange(false);
+      setStatus(label + " applied.");
+    }
+    document.getElementById("btnScale").addEventListener("click", function () {
+      var pct = parseFloat(document.getElementById("scalePct").value);
+      if (!isFinite(pct) || pct <= 0) { setStatus("Enter a scale percentage above 0.", true); return; }
+      var f = pct / 100;
+      transform(function (x, y, cx, cy) { return [cx + (x - cx) * f, cy + (y - cy) * f]; }, "Scale " + pct + "%");
+    });
+    document.getElementById("btnFlipH").addEventListener("click", function () {
+      transform(function (x, y, cx) { return [2 * cx - x, y]; }, "Flip horizontal");
+    });
+    document.getElementById("btnFlipV").addEventListener("click", function () {
+      transform(function (x, y, cx, cy) { return [x, 2 * cy - y]; }, "Flip vertical");
+    });
+    document.getElementById("btnRot").addEventListener("click", function () {
+      transform(function (x, y, cx, cy) { return [cx - (y - cy), cy + (x - cx)]; }, "Rotate 90°");
+    });
+    document.getElementById("btnCenter").addEventListener("click", function () {
+      transform(function (x, y, cx, cy) { return [x - cx, y - cy]; }, "Centre in hoop");
+    });
+
+    /* ---------------- palette modal ---------------- */
+    var palTarget = -1;
+    function openPalette(blockIdx) {
+      palTarget = blockIdx;
+      document.getElementById("palSub").textContent =
+        "Pick a thread for colour block " + (blockIdx + 1) + " (currently Janome #" + doc.colors[blockIdx] + " " + palName(doc.colors[blockIdx]) + ").";
+      var grid = document.getElementById("palGrid");
+      grid.innerHTML = "";
+      PALETTE.forEach(function (p, idx) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "pal-cell";
+        var sw = document.createElement("span");
+        sw.className = "swatch"; sw.style.background = palRGB(idx);
+        var tx = document.createElement("span");
+        tx.innerHTML = "<span class='pi'>#" + idx + "</span> ";
+        tx.appendChild(document.createTextNode(p[3]));
+        b.appendChild(sw); b.appendChild(tx);
+        b.addEventListener("click", function () {
+          pushHistory();
+          doc.colors[palTarget] = idx;
+          if (doc.labels) doc.labels[palTarget] = null; // user picked the Janome thread themselves
+          closePalette();
+          afterChange(false);
+          setStatus("Block " + (palTarget + 1) + " is now Janome #" + idx + " (" + p[3] + ").");
+        });
+        grid.appendChild(b);
+      });
+      document.getElementById("palModal").classList.add("open");
+    }
+    function closePalette() { document.getElementById("palModal").classList.remove("open"); }
+    document.getElementById("palCancel").addEventListener("click", closePalette);
+    document.getElementById("palModal").addEventListener("click", function (e) {
+      if (e.target === this) closePalette();
+    });
+
+    /* ---------------- sew preview ---------------- */
+    var range = document.getElementById("previewRange");
+    function setPreview(f) {
+      previewFrac = Math.max(0, Math.min(1, f));
+      range.value = String(Math.round(previewFrac * 1000));
+      refreshPanels(); draw();
+    }
+    range.addEventListener("input", function () {
+      stopPlay();
+      setPreview(parseInt(range.value, 10) / 1000);
+    });
+    function stopPlay() {
+      playing = false;
+      document.getElementById("playLabel").textContent = "Sew preview";
+      document.getElementById("playIcon").innerHTML = "<path d='M7 4l13 8-13 8z'/>";
+    }
+    document.getElementById("btnPlay").addEventListener("click", function () {
+      if (playing) { stopPlay(); return; }
+      if (doc.cmds.length === 0) { setStatus("Nothing to preview — the design is empty."); return; }
+      playing = true;
+      playFrom = previewFrac >= 1 ? 0 : previewFrac;
+      playStart = performance.now();
+      document.getElementById("playLabel").textContent = "Stop";
+      document.getElementById("playIcon").innerHTML = "<path d='M6 5h4v14H6zM14 5h4v14h-4z'/>";
+      requestAnimationFrame(playTick);
+    });
+    function playTick(now) {
+      if (!playing) return;
+      var dur = Math.min(20000, Math.max(1500, doc.cmds.length * 6));
+      var f = playFrom + (now - playStart) / dur * (1 - playFrom);
+      if (f >= 1) { setPreview(1); stopPlay(); return; }
+      setPreview(f);
+      requestAnimationFrame(playTick);
+    }
+
+    /* ---------------- keyboard ---------------- */
+    document.addEventListener("keydown", function (e) {
+      var tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); document.getElementById("btnUndo").click(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); document.getElementById("btnRedo").click(); return; }
+      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSelected(); return; }
+      if (e.key === "Escape") {
+        if (document.getElementById("palModal").classList.contains("open")) closePalette();
+        selection.clear(); highlightBlock = -1; refreshPanels(); draw();
+        return;
+      }
+      var step = e.shiftKey ? 10 : 1;
+      var nudges = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+      if (nudges[e.key] && selection.size) {
+        e.preventDefault();
+        pushHistory();
+        selection.forEach(function (i) { absCache[i].x += nudges[e.key][0]; absCache[i].y += nudges[e.key][1]; });
+        syncDeltas(); afterChange(false);
+        return;
+      }
+      var tools = { v: "select", p: "pen", e: "erase", h: "pan" };
+      if (tools[e.key.toLowerCase()] && !e.ctrlKey && !e.metaKey) setTool(tools[e.key.toLowerCase()]);
+    });
+
+    /* ---------------- init ---------------- */
+    var hoopSel = document.getElementById("hoopSel");
+    HOOPS.forEach(function (hp) {
+      var o = document.createElement("option");
+      o.value = String(hp.code); o.textContent = hp.label;
+      hoopSel.appendChild(o);
+    });
+    doc = demoDoc();
+    computeAbs();
+    syncUndoBtns();
+    refreshPanels();
+    new ResizeObserver(resize).observe(wrap);
+    resize();
+    fitView();
+    setStatus("Demo flower loaded — open your own design (.jef, .pes, .pec, .dst, .exp, .vp3, .xxx, .hus, .sew, .u01 or .svg), or press New to start blank. Imports are converted and saved as .jef.");
+    </script>
+  </body>
+</html>
