@@ -125,14 +125,11 @@
       canvas#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
       .canvas-wrap.dragover { outline: 3px dashed var(--accent); outline-offset: -6px; }
       .previewbar {
-        display: flex; align-items: center; gap: 8px;
-        padding: 8px 10px; background: var(--panel); border-top: 1px solid var(--line);
+        display: flex; align-items: center; gap: 10px;
+        padding: 6px 10px; background: var(--panel); border-top: 1px solid var(--line);
       }
-      .previewbar .ptitle { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
       .previewbar input[type="range"] { flex: 1; min-width: 72px; accent-color: var(--accent); min-height: 2.25rem; }
       .previewbar .plabel { font-size: 13px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .previewbar .stepbtn { font-size: 18px; line-height: 1; padding: 2px 10px; }
-      .previewbar select { font-size: 13px; padding: 3px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); color: var(--ink); }
       .statusbar {
         display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center;
         padding: 5px 12px; font-size: 13px; color: var(--ink-soft);
@@ -210,6 +207,28 @@
       .pal-cell .pi { color: var(--ink-soft); font-family: "IBM Plex Mono", monospace; font-size: 11px; }
       .modal .mfoot { display: flex; justify-content: flex-end; margin-top: 12px; }
 
+      /* ---------- stitch preview ---------- */
+      button.teal-btn { background: var(--teal); border-color: var(--teal); color: #ffffff; font-weight: 600; }
+      button.teal-btn:hover { filter: brightness(1.1); border-color: var(--teal); }
+      .stitch-thumb {
+        width: 100%; height: auto; display: block; cursor: pointer;
+        border: 1px solid var(--line); border-radius: 8px; background: #f5f1e8;
+      }
+      .pv-modal { max-width: 940px; }
+      #pvCanvas { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 8px; }
+      .pv-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+      .pv-row input[type="range"] { flex: 1; min-width: 90px; accent-color: var(--accent); min-height: 2.25rem; }
+      .pv-lab { font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+      .pv-count { font-family: "IBM Plex Mono", monospace; font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+      .fab-row { display: flex; gap: 6px; align-items: center; }
+      .fab-sw {
+        width: 26px; height: 26px; min-height: 26px; border-radius: 50%;
+        padding: 0; border: 2px solid var(--line); flex: none;
+      }
+      .fab-sw.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+      .pv-check { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; min-height: 2.25rem; }
+      .pv-check input { width: 17px; height: 17px; accent-color: var(--accent); }
+
       @media (max-width: 900px) {
         body { overflow: auto; }
         .workbench { flex-direction: column; }
@@ -244,6 +263,10 @@
       <button id="btnSave" type="button" class="primary">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3m0 12l-4-4m4 4l4-4M4 19h16"/></svg>
         Save .jef
+      </button>
+      <button id="btnStitchPreview" type="button" class="teal-btn" title="See how the design will look sewn out on fabric">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        Stitch Preview
       </button>
       <div id="statusMsg" role="status"></div>
     </header>
@@ -298,20 +321,13 @@
         </div>
 
         <div class="previewbar">
-          <span class="ptitle">Stitch preview</span>
-          <button type="button" class="stepbtn" id="btnStepBack" title="Step back one stitch">‹</button>
           <button type="button" id="btnPlay" title="Play sew-out preview">
             <svg viewBox="0 0 24 24" fill="currentColor" id="playIcon"><path d="M7 4l13 8-13 8z"/></svg>
-            <span id="playLabel">Play</span>
+            <span id="playLabel">Sew preview</span>
           </button>
-          <button type="button" class="stepbtn" id="btnStepFwd" title="Step forward one stitch">›</button>
           <input type="range" id="previewRange" min="0" max="1000" value="1000" aria-label="Sew preview progress" />
-          <select id="playSpeed" aria-label="Preview speed">
-            <option value="0.5">Slow</option>
-            <option value="1" selected>Normal</option>
-            <option value="2">Fast</option>
-          </select>
           <span class="plabel mono" id="previewLabel">all points</span>
+          <button type="button" id="btnPvBar" class="teal-btn" title="Open the full stitch preview on fabric">Stitch preview ⤢</button>
         </div>
 
         <div class="statusbar">
@@ -337,6 +353,14 @@
           <select id="hoopSel"></select>
         </div>
         <p class="hint">Coordinates are stored in 0.1&nbsp;mm units relative to the hoop centre. Moves longer than 12.7&nbsp;mm are split automatically when the file is saved.</p>
+
+        <h2>Stitch Preview</h2>
+        <canvas id="thumbCanvas" class="stitch-thumb" width="592" height="380" title="Open the full stitch preview"></canvas>
+        <p class="hint" style="margin:6px 0 8px">How the design will look sewn out — real thread colours with a stitched sheen, on fabric. Updates live as you edit.</p>
+        <button type="button" id="btnPvSide" class="teal-btn" style="width:100%">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>
+          Open stitch preview — watch it sew
+        </button>
 
         <h2>Thread colours</h2>
         <div id="blockList"></div>
@@ -382,6 +406,37 @@
         <p id="palSub">Pick a thread for this colour block.</p>
         <div class="pal-grid" id="palGrid"></div>
         <div class="mfoot"><button type="button" id="palCancel">Cancel</button></div>
+      </div>
+    </div>
+
+    <div class="modal-back" id="pvModal">
+      <div class="modal pv-modal" role="dialog" aria-modal="true" aria-labelledby="pvTitle">
+        <h3 id="pvTitle">Stitch preview</h3>
+        <p id="pvSub">A simulation of the finished sew-out. Pick a fabric, press Play, and watch it stitch.</p>
+        <canvas id="pvCanvas" width="1240" height="880"></canvas>
+        <div class="pv-row">
+          <button type="button" id="pvPlay" class="primary"></button>
+          <input type="range" id="pvRange" min="0" max="1000" value="1000" aria-label="Stitch preview progress" />
+          <span class="pv-count" id="pvCount"></span>
+        </div>
+        <div class="pv-row">
+          <span class="pv-lab">Fabric</span>
+          <div class="fab-row" id="pvFabrics"></div>
+          <span class="pv-lab" id="pvFabricName">White linen</span>
+          <span style="flex:1"></span>
+          <label class="pv-lab" for="pvSpeed">Speed</label>
+          <select id="pvSpeed">
+            <option value="0.5">½×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+          <label class="pv-check"><input type="checkbox" id="pvJumps" /> Show jumps</label>
+        </div>
+        <div class="mfoot">
+          <span class="hint" style="margin-right:auto; align-self:center">Simulation only — the real sew-out varies with thread, fabric and machine tension.</span>
+          <button type="button" id="pvClose">Close</button>
+        </div>
       </div>
     </div>
 
@@ -1960,22 +2015,6 @@
       var showPoints = document.getElementById("tglPoints").checked;
       var limit = previewFrac >= 1 ? doc.cmds.length : Math.floor(previewFrac * doc.cmds.length);
       if (limit > pts.length - 1) limit = pts.length - 1; // never read past the point cache
-      // ghost the not-yet-stitched remainder during preview
-      if (previewFrac < 1 && limit < doc.cmds.length) {
-        var gb = 0;
-        for (var gi = 0; gi < limit; gi++) if (doc.cmds[gi].t === "c") gb++;
-        ctx.save();
-        ctx.globalAlpha = 0.13; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = 2.1;
-        for (gi = limit; gi < doc.cmds.length; gi++) {
-          var gc = doc.cmds[gi];
-          if (gc.t === "c") { gb++; continue; }
-          if (gc.t !== "s") continue;
-          var g0 = toScreen(pts[gi]), g1 = toScreen(pts[gi + 1]);
-          ctx.strokeStyle = palRGB(doc.colors[gb]);
-          ctx.beginPath(); ctx.moveTo(g0.x, g0.y); ctx.lineTo(g1.x, g1.y); ctx.stroke();
-        }
-        ctx.restore();
-      }
       var block = 0;
       // underlay for light threads
       ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -2020,20 +2059,12 @@
         ctx.strokeStyle = cssVar("--sel"); ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(sp2.x, sp2.y, 7, 0, Math.PI * 2); ctx.stroke();
       });
-      // current end point / needle marker
-      if (pts.length > 1) {
-        if (previewFrac < 1 && limit > 0 && limit < pts.length) {
-          var np = toScreen(pts[limit]);
-          ctx.strokeStyle = cssVar("--accent"); ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(np.x, np.y, 7, 0, Math.PI * 2); ctx.stroke();
-          ctx.fillStyle = cssVar("--accent");
-          ctx.beginPath(); ctx.arc(np.x, np.y, 3, 0, Math.PI * 2); ctx.fill();
-        } else if (limit === doc.cmds.length) {
-          var ep = toScreen(pts[pts.length - 1]);
-          ctx.fillStyle = cssVar("--accent");
-          ctx.beginPath(); ctx.arc(ep.x, ep.y, 3.4, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
-        }
+      // current end point marker
+      if (limit === doc.cmds.length && pts.length > 1) {
+        var ep = toScreen(pts[pts.length - 1]);
+        ctx.fillStyle = cssVar("--accent");
+        ctx.beginPath(); ctx.arc(ep.x, ep.y, 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
       }
       // marquee
       if (marquee) {
@@ -2103,18 +2134,8 @@
       refreshSelInfo();
       var total = doc.cmds.length;
       var shown = previewFrac >= 1 ? total : Math.floor(previewFrac * total);
-      var lbl = previewFrac >= 1 ? "all " + fmt(total) + " points" : fmt(shown) + " / " + fmt(total) + " points";
-      if (previewFrac < 1 && total) {
-        var stShown = 0, blkShown = 0, stTotal = 0;
-        for (var pi = 0; pi < shown; pi++) {
-          if (doc.cmds[pi].t === "s") stShown++;
-          else if (doc.cmds[pi].t === "c") blkShown++;
-        }
-        for (pi = 0; pi < total; pi++) if (doc.cmds[pi].t === "s") stTotal++;
-        var cnm = doc.colors[blkShown] !== undefined ? ((doc.labels && doc.labels[blkShown]) || palName(doc.colors[blkShown])) : "";
-        lbl = "stitch " + fmt(stShown) + " / " + fmt(stTotal) + (cnm ? " · " + cnm : "");
-      }
-      document.getElementById("previewLabel").textContent = lbl;
+      document.getElementById("previewLabel").textContent =
+        previewFrac >= 1 ? "all " + fmt(total) + " points" : fmt(shown) + " / " + fmt(total) + " points";
     }
     function refreshSelInfo() {
       var el = document.getElementById("selInfo");
@@ -2542,20 +2563,9 @@
       stopPlay();
       setPreview(parseInt(range.value, 10) / 1000);
     });
-    var playSpeed = 1;
-    document.getElementById("playSpeed").addEventListener("change", function () {
-      playSpeed = parseFloat(this.value) || 1;
-    });
-    function stepPreview(d) {
-      if (!doc.cmds.length) return;
-      stopPlay();
-      setPreview(previewFrac + d / doc.cmds.length);
-    }
-    document.getElementById("btnStepBack").addEventListener("click", function () { stepPreview(-1); });
-    document.getElementById("btnStepFwd").addEventListener("click", function () { stepPreview(1); });
     function stopPlay() {
       playing = false;
-      document.getElementById("playLabel").textContent = "Play";
+      document.getElementById("playLabel").textContent = "Sew preview";
       document.getElementById("playIcon").innerHTML = "<path d='M7 4l13 8-13 8z'/>";
     }
     document.getElementById("btnPlay").addEventListener("click", function () {
@@ -2570,7 +2580,7 @@
     });
     function playTick(now) {
       if (!playing) return;
-      var dur = Math.min(20000, Math.max(1500, doc.cmds.length * 6)) / playSpeed;
+      var dur = Math.min(20000, Math.max(1500, doc.cmds.length * 6));
       var f = playFrom + (now - playStart) / dur * (1 - playFrom);
       if (f >= 1) { setPreview(1); stopPlay(); return; }
       setPreview(f);
@@ -2617,6 +2627,274 @@
     resize();
     fitView();
     setStatus("Demo flower loaded — open your own design (.jef, .pes, .pec, .dst, .exp, .vp3, .xxx, .hus, .sew, .u01 or .svg), or press New to start blank. Imports are converted and saved as .jef.");
+    </script>
+    <script>
+    "use strict";
+    /* ================================================================
+       Stitch Preview — a realistic sew-out simulation.
+       Renders the design the way it will look stitched: real thread
+       colours laid on a woven fabric background, each stitch drawn
+       with a dark edge, the thread colour, and a light sheen pass so
+       it reads as thread rather than a wireframe. The sidebar
+       thumbnail always shows the finished design and updates live;
+       the large preview adds a Play animation that sews the design
+       out stitch by stitch, a scrub slider, fabric choices, speed
+       control, and a live stitch / colour counter.
+       ================================================================ */
+    var FABRICS = [
+      { name: "White linen", color: "#f5f1e8" },
+      { name: "Natural calico", color: "#eadfc6" },
+      { name: "Sage green", color: "#b7c3ab" },
+      { name: "Denim blue", color: "#4a6d99" },
+      { name: "Black", color: "#26262b" }
+    ];
+    var pv = { frac: 1, playing: false, speed: 1, fabric: FABRICS[0].color, fabricName: FABRICS[0].name, showJumps: false, from: 0, start: 0 };
+    var pvCanvas = document.getElementById("pvCanvas");
+    var thumbCanvas = document.getElementById("thumbCanvas");
+
+    function hexRgb(hex) { return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]; }
+    function rgbStr(a) { return "rgb(" + Math.round(a[0]) + "," + Math.round(a[1]) + "," + Math.round(a[2]) + ")"; }
+    function shadeArr(a, f) { return [a[0] * f, a[1] * f, a[2] * f]; }
+    function lightenArr(a, t) { return [a[0] + (255 - a[0]) * t, a[1] + (255 - a[1]) * t, a[2] + (255 - a[2]) * t]; }
+    function palArr(idx) { var p = PALETTE[idx]; return p ? [p[0], p[1], p[2]] : [200, 0, 200]; }
+    function fabricIsDark(hex) { var a = hexRgb(hex); return (a[0] * 0.299 + a[1] * 0.587 + a[2] * 0.114) < 110; }
+
+    /* Woven fabric texture, generated once per fabric colour. */
+    var fabricCache = {};
+    function fabricPattern(base) {
+      if (fabricCache[base]) return fabricCache[base];
+      var c = document.createElement("canvas");
+      c.width = c.height = 180;
+      var g = c.getContext("2d");
+      g.fillStyle = base; g.fillRect(0, 0, 180, 180);
+      for (var i = 0; i < 180; i += 3) {
+        g.fillStyle = "rgba(0,0,0," + (i % 6 === 0 ? 0.05 : 0.02) + ")";
+        g.fillRect(i, 0, 1, 180); g.fillRect(0, i, 180, 1);
+        g.fillStyle = "rgba(255,255,255,0.045)";
+        g.fillRect(i + 1, 0, 1, 180); g.fillRect(0, i + 1, 180, 1);
+      }
+      for (var k = 0; k < 1400; k++) {
+        g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.06)";
+        g.fillRect(Math.random() * 180, Math.random() * 180, 1.4, 1.4);
+      }
+      fabricCache[base] = c;
+      return c;
+    }
+
+    /* Core renderer, shared by the thumbnail and the large preview.
+       opts: { fabric, showJumps, fitHoop, needle }                */
+    function drawStitchInto(canvas, frac, opts) {
+      if (!doc || !absCache || !canvas) return;
+      var g = canvas.getContext("2d");
+      var W = canvas.width, H = canvas.height;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      var pat = g.createPattern(fabricPattern(opts.fabric), "repeat");
+      g.fillStyle = pat || opts.fabric;
+      g.fillRect(0, 0, W, H);
+      var dark = fabricIsDark(opts.fabric);
+      var pts = absCache, cmds = doc.cmds;
+      if (!cmds.length) {
+        g.fillStyle = dark ? "rgba(255,255,255,0.65)" : "rgba(30,30,30,0.5)";
+        g.font = "600 " + Math.round(H * 0.05) + "px 'IBM Plex Sans', system-ui, sans-serif";
+        g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText("No stitches yet — draw with the Pen tool", W / 2, H / 2);
+        return;
+      }
+      var b = bounds();
+      var minX = b.minX, maxX = b.maxX, minY = b.minY, maxY = b.maxY;
+      if (opts.fitHoop) {
+        var hp0 = HOOPS[doc.hoop];
+        minX = Math.min(minX, -hp0.w / 2); maxX = Math.max(maxX, hp0.w / 2);
+        minY = Math.min(minY, -hp0.h / 2); maxY = Math.max(maxY, hp0.h / 2);
+      }
+      var bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
+      var pad = Math.min(W, H) * 0.07;
+      var scale = Math.min((W - 2 * pad) / bw, (H - 2 * pad) / bh);
+      var offX = (W - bw * scale) / 2, offY = (H - bh * scale) / 2;
+      function X(x) { return offX + (x - minX) * scale; }
+      function Y(y) { return offY + (maxY - y) * scale; }
+      if (opts.fitHoop) {
+        var hp = HOOPS[doc.hoop];
+        g.strokeStyle = dark ? "rgba(255,255,255,0.55)" : "rgba(20,99,93,0.55)";
+        g.lineWidth = 1.6; g.setLineDash([8, 5]);
+        g.strokeRect(X(-hp.w / 2), Y(hp.h / 2), hp.w * scale, hp.h * scale);
+        g.setLineDash([]);
+      }
+      var limit = Math.max(0, Math.min(cmds.length, Math.floor(frac * cmds.length)));
+      var lw = Math.max(1.3, Math.min(8, scale * 4.4)); // ~0.44 mm thread
+      // One path per colour block (stitches are contiguous within a
+      // block; a jump or a colour change starts a new sub-path).
+      var segs = [], jumps = [], block = 0, cur = null;
+      for (var i = 0; i < limit; i++) {
+        var c = cmds[i];
+        if (c.t === "c") { block++; cur = null; continue; }
+        var x0 = X(pts[i].x), y0 = Y(pts[i].y), x1 = X(pts[i + 1].x), y1 = Y(pts[i + 1].y);
+        if (c.t === "j") { jumps.push([x0, y0, x1, y1]); cur = null; continue; }
+        if (!cur || cur.block !== block) {
+          cur = { block: block, color: doc.colors[block], path: new Path2D() };
+          cur.path.moveTo(x0, y0);
+          segs.push(cur);
+        }
+        cur.path.lineTo(x1, y1);
+      }
+      g.lineCap = "round"; g.lineJoin = "round";
+      function strokePass(dx, dy, width, styleFn) {
+        g.save(); g.translate(dx, dy);
+        for (var s = 0; s < segs.length; s++) {
+          g.strokeStyle = styleFn(palArr(segs[s].color));
+          g.lineWidth = width;
+          g.stroke(segs[s].path);
+        }
+        g.restore();
+      }
+      strokePass(0, lw * 0.22, lw, function () { return "rgba(0,0,0,0.16)"; });       // soft shadow on the fabric
+      strokePass(0, 0, lw, function (a) { return rgbStr(shadeArr(a, 0.8)); });          // thread edge
+      strokePass(0, 0, lw * 0.88, function (a) { return rgbStr(a); });                  // thread body
+      strokePass(-lw * 0.14, -lw * 0.14, lw * 0.36, function (a) { return rgbStr(lightenArr(a, 0.38)); }); // sheen
+      if (opts.showJumps && jumps.length) {
+        g.strokeStyle = dark ? "rgba(255,255,255,0.45)" : "rgba(90,90,90,0.5)";
+        g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath();
+        jumps.forEach(function (j) { g.moveTo(j[0], j[1]); g.lineTo(j[2], j[3]); });
+        g.stroke(); g.setLineDash([]);
+      }
+      if (opts.needle && limit > 0 && limit < cmds.length + 1 && frac < 1) {
+        var ep = pts[limit];
+        var ex = X(ep.x), ey = Y(ep.y);
+        g.fillStyle = "#b3372b";
+        g.beginPath(); g.arc(ex, ey, Math.max(3.5, lw * 0.9), 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "#ffffff"; g.lineWidth = 1.4; g.stroke();
+      }
+    }
+
+    /* ---------------- sidebar thumbnail (finished design) ---------------- */
+    var lastThumbKey = "";
+    function drawThumb() {
+      if (!doc || !absCache || !thumbCanvas) return;
+      var b = bounds();
+      var sum = 0;
+      for (var i = 0; i < doc.cmds.length; i++) sum += doc.cmds[i].dx * 3 + doc.cmds[i].dy * 7;
+      var key = [doc.cmds.length, doc.colors.join(","), b.minX, b.minY, b.maxX, b.maxY, sum, pv.fabric].join("|");
+      if (key === lastThumbKey) return;
+      lastThumbKey = key;
+      drawStitchInto(thumbCanvas, 1, { fabric: pv.fabric, showJumps: false, fitHoop: false, needle: false });
+    }
+    // refreshPanels() runs after every edit, import and undo — hook
+    // the thumbnail refresh onto it so the preview is always live.
+    var refreshPanelsOrig = refreshPanels;
+    refreshPanels = function () { refreshPanelsOrig(); drawThumb(); };
+
+    /* ---------------- large preview ---------------- */
+    var pvRange = document.getElementById("pvRange");
+    var pvPlayBtn = document.getElementById("pvPlay");
+    var SVG_PLAY = "<svg viewBox='0 0 24 24' fill='currentColor'><path d='M7 4l13 8-13 8z'/></svg>";
+    var SVG_PAUSE = "<svg viewBox='0 0 24 24' fill='currentColor'><path d='M6 5h4v14H6zM14 5h4v14h-4z'/></svg>";
+    function pvSyncPlayBtn() {
+      pvPlayBtn.innerHTML = pv.playing ? SVG_PAUSE + "<span>Pause</span>" : SVG_PLAY + "<span>Play sew-out</span>";
+    }
+    function updatePvInfo() {
+      var el = document.getElementById("pvCount");
+      if (!doc || !doc.cmds.length) { el.textContent = "no stitches"; return; }
+      var limit = Math.floor(pv.frac * doc.cmds.length);
+      var sewn = 0, total = 0, block = 0;
+      for (var i = 0; i < doc.cmds.length; i++) {
+        if (doc.cmds[i].t === "s") total++;
+        if (i < limit) {
+          if (doc.cmds[i].t === "c") block++;
+          else if (doc.cmds[i].t === "s") sewn++;
+        }
+      }
+      if (pv.frac >= 1) {
+        el.textContent = fmt(total) + " stitches · " + doc.colors.length + " colour" + (doc.colors.length > 1 ? "s" : "") + " · finished";
+      } else {
+        var lbl = doc.labels && doc.labels[block];
+        el.textContent = fmt(sewn) + " / " + fmt(total) + " stitches · colour " + (block + 1) + " of " + doc.colors.length +
+          " — " + (lbl || palName(doc.colors[block]));
+      }
+    }
+    function drawPv() {
+      drawStitchInto(pvCanvas, pv.frac, { fabric: pv.fabric, showJumps: pv.showJumps, fitHoop: true, needle: true });
+      updatePvInfo();
+    }
+    function pvSyncRange() { pvRange.value = String(Math.round(pv.frac * 1000)); }
+    function pvStop() { pv.playing = false; pvSyncPlayBtn(); }
+    function pvTick(now) {
+      if (!pv.playing) return;
+      var dur = Math.min(24000, Math.max(1800, doc.cmds.length * 6)) / pv.speed;
+      var f = pv.from + (now - pv.start) / dur * (1 - pv.from);
+      if (f >= 1) { pv.frac = 1; pvSyncRange(); drawPv(); pvStop(); return; }
+      pv.frac = f; pvSyncRange(); drawPv();
+      requestAnimationFrame(pvTick);
+    }
+    function openPv() {
+      pvStop();
+      pv.frac = (typeof previewFrac === "number") ? previewFrac : 1;
+      pvSyncRange(); pvSyncPlayBtn();
+      var name = document.getElementById("fileName").value.trim();
+      document.getElementById("pvSub").textContent =
+        "Sew-out simulation of " + (name || "your design") + " — pick a fabric, press Play, and watch it stitch. Drag the slider to check any point in the sew-out.";
+      document.getElementById("pvModal").classList.add("open");
+      drawPv();
+    }
+    function closePv() {
+      pvStop();
+      document.getElementById("pvModal").classList.remove("open");
+    }
+    document.getElementById("btnStitchPreview").addEventListener("click", openPv);
+    document.getElementById("btnPvBar").addEventListener("click", openPv);
+    document.getElementById("btnPvSide").addEventListener("click", openPv);
+    thumbCanvas.addEventListener("click", openPv);
+    document.getElementById("pvClose").addEventListener("click", closePv);
+    document.getElementById("pvModal").addEventListener("click", function (e) { if (e.target === this) closePv(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && document.getElementById("pvModal").classList.contains("open")) {
+        e.preventDefault(); e.stopPropagation(); closePv();
+      }
+    }, true);
+    pvPlayBtn.addEventListener("click", function () {
+      if (pv.playing) { pvStop(); return; }
+      if (!doc.cmds.length) { pv.frac = 1; drawPv(); return; }
+      if (pv.frac >= 1) pv.frac = 0;
+      pv.from = pv.frac;
+      pv.start = performance.now();
+      pv.playing = true;
+      pvSyncPlayBtn(); pvSyncRange();
+      requestAnimationFrame(pvTick);
+    });
+    pvRange.addEventListener("input", function () {
+      pvStop();
+      pv.frac = parseInt(pvRange.value, 10) / 1000;
+      drawPv();
+    });
+    document.getElementById("pvSpeed").addEventListener("change", function () {
+      pv.speed = parseFloat(this.value) || 1;
+      if (pv.playing) { pv.from = pv.frac; pv.start = performance.now(); }
+    });
+    document.getElementById("pvJumps").addEventListener("change", function () {
+      pv.showJumps = this.checked;
+      drawPv();
+    });
+    // fabric swatches
+    var fabWrap = document.getElementById("pvFabrics");
+    FABRICS.forEach(function (f) {
+      var bEl = document.createElement("button");
+      bEl.type = "button";
+      bEl.className = "fab-sw" + (f.color === pv.fabric ? " active" : "");
+      bEl.style.background = f.color;
+      bEl.title = f.name;
+      bEl.setAttribute("aria-label", "Fabric: " + f.name);
+      bEl.addEventListener("click", function () {
+        pv.fabric = f.color; pv.fabricName = f.name;
+        document.getElementById("pvFabricName").textContent = f.name;
+        fabWrap.querySelectorAll(".fab-sw").forEach(function (s) { s.classList.remove("active"); });
+        bEl.classList.add("active");
+        lastThumbKey = ""; // force the thumbnail onto the new fabric too
+        drawThumb();
+        drawPv();
+      });
+      fabWrap.appendChild(bEl);
+    });
+    pvSyncPlayBtn();
+    drawThumb();
     </script>
   </body>
 </html>
