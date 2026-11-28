@@ -125,11 +125,14 @@
       canvas#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
       .canvas-wrap.dragover { outline: 3px dashed var(--accent); outline-offset: -6px; }
       .previewbar {
-        display: flex; align-items: center; gap: 10px;
-        padding: 6px 10px; background: var(--panel); border-top: 1px solid var(--line);
+        display: flex; align-items: center; gap: 8px;
+        padding: 8px 10px; background: var(--panel); border-top: 1px solid var(--line);
       }
+      .previewbar .ptitle { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
       .previewbar input[type="range"] { flex: 1; min-width: 72px; accent-color: var(--accent); min-height: 2.25rem; }
       .previewbar .plabel { font-size: 13px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .previewbar .stepbtn { font-size: 18px; line-height: 1; padding: 2px 10px; }
+      .previewbar select { font-size: 13px; padding: 3px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); color: var(--ink); }
       .statusbar {
         display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center;
         padding: 5px 12px; font-size: 13px; color: var(--ink-soft);
@@ -295,11 +298,19 @@
         </div>
 
         <div class="previewbar">
+          <span class="ptitle">Stitch preview</span>
+          <button type="button" class="stepbtn" id="btnStepBack" title="Step back one stitch">‹</button>
           <button type="button" id="btnPlay" title="Play sew-out preview">
             <svg viewBox="0 0 24 24" fill="currentColor" id="playIcon"><path d="M7 4l13 8-13 8z"/></svg>
-            <span id="playLabel">Sew preview</span>
+            <span id="playLabel">Play</span>
           </button>
+          <button type="button" class="stepbtn" id="btnStepFwd" title="Step forward one stitch">›</button>
           <input type="range" id="previewRange" min="0" max="1000" value="1000" aria-label="Sew preview progress" />
+          <select id="playSpeed" aria-label="Preview speed">
+            <option value="0.5">Slow</option>
+            <option value="1" selected>Normal</option>
+            <option value="2">Fast</option>
+          </select>
           <span class="plabel mono" id="previewLabel">all points</span>
         </div>
 
@@ -1949,6 +1960,22 @@
       var showPoints = document.getElementById("tglPoints").checked;
       var limit = previewFrac >= 1 ? doc.cmds.length : Math.floor(previewFrac * doc.cmds.length);
       if (limit > pts.length - 1) limit = pts.length - 1; // never read past the point cache
+      // ghost the not-yet-stitched remainder during preview
+      if (previewFrac < 1 && limit < doc.cmds.length) {
+        var gb = 0;
+        for (var gi = 0; gi < limit; gi++) if (doc.cmds[gi].t === "c") gb++;
+        ctx.save();
+        ctx.globalAlpha = 0.13; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = 2.1;
+        for (gi = limit; gi < doc.cmds.length; gi++) {
+          var gc = doc.cmds[gi];
+          if (gc.t === "c") { gb++; continue; }
+          if (gc.t !== "s") continue;
+          var g0 = toScreen(pts[gi]), g1 = toScreen(pts[gi + 1]);
+          ctx.strokeStyle = palRGB(doc.colors[gb]);
+          ctx.beginPath(); ctx.moveTo(g0.x, g0.y); ctx.lineTo(g1.x, g1.y); ctx.stroke();
+        }
+        ctx.restore();
+      }
       var block = 0;
       // underlay for light threads
       ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -1993,12 +2020,20 @@
         ctx.strokeStyle = cssVar("--sel"); ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(sp2.x, sp2.y, 7, 0, Math.PI * 2); ctx.stroke();
       });
-      // current end point marker
-      if (limit === doc.cmds.length && pts.length > 1) {
-        var ep = toScreen(pts[pts.length - 1]);
-        ctx.fillStyle = cssVar("--accent");
-        ctx.beginPath(); ctx.arc(ep.x, ep.y, 3.4, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
+      // current end point / needle marker
+      if (pts.length > 1) {
+        if (previewFrac < 1 && limit > 0 && limit < pts.length) {
+          var np = toScreen(pts[limit]);
+          ctx.strokeStyle = cssVar("--accent"); ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(np.x, np.y, 7, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = cssVar("--accent");
+          ctx.beginPath(); ctx.arc(np.x, np.y, 3, 0, Math.PI * 2); ctx.fill();
+        } else if (limit === doc.cmds.length) {
+          var ep = toScreen(pts[pts.length - 1]);
+          ctx.fillStyle = cssVar("--accent");
+          ctx.beginPath(); ctx.arc(ep.x, ep.y, 3.4, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
+        }
       }
       // marquee
       if (marquee) {
@@ -2068,8 +2103,18 @@
       refreshSelInfo();
       var total = doc.cmds.length;
       var shown = previewFrac >= 1 ? total : Math.floor(previewFrac * total);
-      document.getElementById("previewLabel").textContent =
-        previewFrac >= 1 ? "all " + fmt(total) + " points" : fmt(shown) + " / " + fmt(total) + " points";
+      var lbl = previewFrac >= 1 ? "all " + fmt(total) + " points" : fmt(shown) + " / " + fmt(total) + " points";
+      if (previewFrac < 1 && total) {
+        var stShown = 0, blkShown = 0, stTotal = 0;
+        for (var pi = 0; pi < shown; pi++) {
+          if (doc.cmds[pi].t === "s") stShown++;
+          else if (doc.cmds[pi].t === "c") blkShown++;
+        }
+        for (pi = 0; pi < total; pi++) if (doc.cmds[pi].t === "s") stTotal++;
+        var cnm = doc.colors[blkShown] !== undefined ? ((doc.labels && doc.labels[blkShown]) || palName(doc.colors[blkShown])) : "";
+        lbl = "stitch " + fmt(stShown) + " / " + fmt(stTotal) + (cnm ? " · " + cnm : "");
+      }
+      document.getElementById("previewLabel").textContent = lbl;
     }
     function refreshSelInfo() {
       var el = document.getElementById("selInfo");
@@ -2497,9 +2542,20 @@
       stopPlay();
       setPreview(parseInt(range.value, 10) / 1000);
     });
+    var playSpeed = 1;
+    document.getElementById("playSpeed").addEventListener("change", function () {
+      playSpeed = parseFloat(this.value) || 1;
+    });
+    function stepPreview(d) {
+      if (!doc.cmds.length) return;
+      stopPlay();
+      setPreview(previewFrac + d / doc.cmds.length);
+    }
+    document.getElementById("btnStepBack").addEventListener("click", function () { stepPreview(-1); });
+    document.getElementById("btnStepFwd").addEventListener("click", function () { stepPreview(1); });
     function stopPlay() {
       playing = false;
-      document.getElementById("playLabel").textContent = "Sew preview";
+      document.getElementById("playLabel").textContent = "Play";
       document.getElementById("playIcon").innerHTML = "<path d='M7 4l13 8-13 8z'/>";
     }
     document.getElementById("btnPlay").addEventListener("click", function () {
@@ -2514,7 +2570,7 @@
     });
     function playTick(now) {
       if (!playing) return;
-      var dur = Math.min(20000, Math.max(1500, doc.cmds.length * 6));
+      var dur = Math.min(20000, Math.max(1500, doc.cmds.length * 6)) / playSpeed;
       var f = playFrom + (now - playStart) / dur * (1 - playFrom);
       if (f >= 1) { setPreview(1); stopPlay(); return; }
       setPreview(f);
